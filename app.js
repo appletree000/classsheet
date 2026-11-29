@@ -518,6 +518,51 @@ function buildServerPayload(data) {
   });
 }
 const fmtDateTime = s => s ? String(s).replace('T', ' ') : '';
+function removeStudentsFromClass(cls, studentKeys) {
+  const drop = new Set(studentKeys);
+  const seats = {};
+  Object.entries(cls.seats).forEach(([k, v]) => {
+    if (!drop.has(v)) seats[k] = v;
+  });
+  const attendance = {
+    ...cls.attendance
+  };
+  const records = {
+    ...cls.records
+  };
+  studentKeys.forEach(k => {
+    delete attendance[k];
+    delete records[k];
+  });
+  return {
+    ...cls,
+    students: cls.students.filter(s => !drop.has(s.id)),
+    seats,
+    attendance,
+    records,
+    assessments: cls.assessments.map(a => {
+      const scores = {
+        ...a.scores
+      };
+      studentKeys.forEach(k => delete scores[k]);
+      return {
+        ...a,
+        scores
+      };
+    })
+  };
+}
+function parseRosterText(text) {
+  const map = new Map();
+  String(text || '').split('\n').forEach(line => {
+    const parts = line.trim().split(/[\s,\t]+/);
+    if (parts.length >= 2 && parts[0]) map.set(parts[0], parts.slice(1).join(''));
+  });
+  return [...map.entries()].map(([studentId, name]) => ({
+    studentId,
+    name
+  }));
+}
 function calculateDDay(targetDateStr) {
   if (!targetDateStr) return null;
   const today = parseLocalDate(formatKstDate());
@@ -1214,6 +1259,7 @@ export default function App() {
   const [selectedSwapSource, setSelectedSwapSource] = useState(null);
   const [showBulkRosterModal, setShowBulkRosterModal] = useState(false);
   const [showAddClassModal, setShowAddClassModal] = useState(false);
+  const [showClassSettings, setShowClassSettings] = useState(false);
   const [highlightNoRecord, setHighlightNoRecord] = useState(false);
   const [recordModalStudentId, setRecordModalStudentId] = useState(null);
   const [assessmentSubView, setAssessmentSubView] = useState('seating');
@@ -1306,6 +1352,7 @@ export default function App() {
       setShowAddSessionModal(false);
       setShowReportSettings(false);
       setSeteukResult(null);
+      setShowClassSettings(false);
       setConfirmModal(null);
     } else {
       setStudentAuth(null);
@@ -1718,7 +1765,14 @@ export default function App() {
     className: "w-4 h-4"
   }), React.createElement("span", null, "\uBD84\uBC18 \uCD94\uAC00 (", data.classes.length, "/", MAX_CLASSES, ")")) : React.createElement("span", {
     className: "text-[11px] font-semibold text-slate-400 px-2 whitespace-nowrap"
-  }, "\uCD5C\uB300 5\uAC1C \uBD84\uBC18 \uC6B4\uC601 \uC911")), React.createElement("div", {
+  }, "\uCD5C\uB300 5\uAC1C \uBD84\uBC18 \uC6B4\uC601 \uC911"), React.createElement("button", {
+    type: "button",
+    onClick: () => setShowClassSettings(true),
+    title: "\uBD84\uBC18 \uC774\uB984\xB7\uC2DC\uC218 \uBC14\uAFB8\uAE30, \uD559\uC0DD \uBA85\uB82C \uAD00\uB9AC, \uBD84\uBC18 \uC0AD\uC81C",
+    className: "flex items-center gap-1 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:bg-slate-100 border border-slate-200 whitespace-nowrap transition-colors cursor-pointer"
+  }, React.createElement(SlidersHorizontal, {
+    className: "w-4 h-4"
+  }), React.createElement("span", null, "\uBD84\uBC18 \uC124\uC815"))), React.createElement("div", {
     className: "flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl self-start lg:self-auto"
   }, React.createElement("button", {
     type: "button",
@@ -2402,6 +2456,109 @@ export default function App() {
       });
       showToast(`${nameBySid.size}명 처리 완료 (신규 ${newStudents.length}명 추가됨)`);
       setShowBulkRosterModal(false);
+    }
+  }), showClassSettings && activeClass && React.createElement(ClassSettingsModal, {
+    cls: activeClass,
+    classCount: data.classes.length,
+    onClose: () => setShowClassSettings(false),
+    onSaveInfo: (name, totalSessions) => {
+      updateActiveClass(cls => ({
+        ...cls,
+        name,
+        totalSessions
+      }));
+      showToast('분반 정보를 저장했습니다.');
+    },
+    onUpdateStudent: (studentKey, studentId, name) => {
+      updateActiveClass(cls => ({
+        ...cls,
+        students: cls.students.map(s => s.id === studentKey ? {
+          ...s,
+          studentId,
+          name
+        } : s)
+      }));
+      showToast(`${studentId} ${name} 학생 정보를 고쳤습니다.`);
+    },
+    onDeleteStudent: student => {
+      setConfirmModal({
+        title: `${student.studentId} ${student.name} 학생을 명렬에서 삭제할까요?`,
+        description: '이 학생의 좌석, 출결, 수행평가 점수, 세특 기록(사진·음성 포함)이 함께 지워지고 되돌릴 수 없습니다. 서버가 연결돼 있으면 학생 화면 로그인도 막힙니다. 이미 제출된 보고서 파일은 드라이브에 남습니다.',
+        confirmLabel: '네, 학생 삭제',
+        onConfirm: () => {
+          (activeClass.records[student.id] || []).forEach(r => getRecordMedia(r).forEach(m => m.key && mediaDelete(m.key).catch(() => {})));
+          updateActiveClass(cls => removeStudentsFromClass(cls, [student.id]));
+          setConfirmModal(null);
+          showToast(`${student.studentId} ${student.name} 학생을 삭제했습니다.`);
+        }
+      });
+    },
+    onReplaceRoster: parsedList => {
+      setConfirmModal({
+        title: `명렬을 통째로 바꿀까요? (새 학생 ${parsedList.length}명)`,
+        description: `지금 학생 ${activeClass.students.length}명과 그 학생들의 좌석·출결·차시 목록·수행평가 점수·세특 기록(사진·음성 포함)을 모두 지우고 새 명렬로 시작합니다. 분반 이름, 좌석 틀, 평가 영역 이름은 남습니다. 되돌릴 수 없으니 필요하면 먼저 백업하세요.`,
+        confirmLabel: '네, 명렬 통째로 바꾸기',
+        onConfirm: () => {
+          Object.values(activeClass.records || {}).forEach(recs => recs.forEach(r => getRecordMedia(r).forEach(m => m.key && mediaDelete(m.key).catch(() => {}))));
+          const stamp = Date.now();
+          updateActiveClass(cls => {
+            const students = parsedList.map((p, i) => ({
+              id: `st-${stamp}-${i}-${Math.random().toString(36).slice(2, 6)}`,
+              studentId: p.studentId,
+              name: p.name,
+              pinHash: null,
+              pinChanged: false
+            }));
+            const seats = {};
+            let idx = 0;
+            for (let r = 0; r < cls.rows && idx < students.length; r++) {
+              for (let c = 0; c < cls.cols && idx < students.length; c++) {
+                seats[`${r}-${c}`] = students[idx++].id;
+              }
+            }
+            return {
+              ...cls,
+              students,
+              seats,
+              sessions: [],
+              currentSession: '',
+              attendance: {},
+              records: {},
+              assessments: cls.assessments.map(a => ({
+                ...a,
+                scores: {}
+              }))
+            };
+          });
+          setConfirmModal(null);
+          setShowClassSettings(false);
+          showToast(`새 명렬 ${parsedList.length}명으로 바꿨습니다. 출결은 [새 차시 추가]부터 시작하세요.`);
+        }
+      });
+    },
+    onDeleteClass: () => {
+      setConfirmModal({
+        title: `'${activeClass.name}' 분반을 삭제할까요?`,
+        description: `이 분반의 학생 ${activeClass.students.length}명과 좌석·출결·수행평가·세특 기록(사진·음성 포함)이 모두 지워지고 되돌릴 수 없습니다. 이 분반에만 올린 공지도 함께 지워집니다.`,
+        confirmLabel: '네, 분반 삭제',
+        onConfirm: () => {
+          const removedId = activeClass.id;
+          Object.values(activeClass.records || {}).forEach(recs => recs.forEach(r => getRecordMedia(r).forEach(m => m.key && mediaDelete(m.key).catch(() => {}))));
+          const remaining = data.classes.filter(c => c.id !== removedId);
+          setData(prev => ({
+            ...prev,
+            classes: prev.classes.filter(c => c.id !== removedId),
+            notices: prev.notices.map(n => ({
+              ...n,
+              classIds: n.classIds.filter(id => id !== removedId)
+            })).filter(n => n.classIds.length > 0)
+          }));
+          setActiveClassId(remaining[0]?.id);
+          setConfirmModal(null);
+          setShowClassSettings(false);
+          showToast('분반을 삭제했습니다.');
+        }
+      });
     }
   }), showAddClassModal && React.createElement(AddClassModal, {
     onClose: () => setShowAddClassModal(false),
@@ -3799,6 +3956,245 @@ function AddSessionModal({
     type: "submit",
     className: "px-4 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-700 cursor-pointer"
   }, "\uCD94\uAC00\uD558\uAE30"))));
+}
+function ClassSettingsModal({
+  cls,
+  classCount,
+  onClose,
+  onSaveInfo,
+  onUpdateStudent,
+  onDeleteStudent,
+  onReplaceRoster,
+  onDeleteClass
+}) {
+  const [name, setName] = useState(cls.name);
+  const [totalSessions, setTotalSessions] = useState(cls.totalSessions);
+  const [infoMsg, setInfoMsg] = useState('');
+  const [edits, setEdits] = useState({});
+  const [rowErr, setRowErr] = useState({});
+  const [search, setSearch] = useState('');
+  const [rosterText, setRosterText] = useState('');
+  const [rosterErr, setRosterErr] = useState('');
+  const sorted = useMemo(() => [...cls.students].sort((a, b) => a.studentId.localeCompare(b.studentId)).filter(s => !search.trim() || s.studentId.includes(search.trim()) || s.name.includes(search.trim())), [cls.students, search]);
+  const parsedRoster = useMemo(() => parseRosterText(rosterText), [rosterText]);
+  const saveInfo = e => {
+    e.preventDefault();
+    const n = name.trim();
+    const t = Number(totalSessions);
+    if (!n) {
+      setInfoMsg('분반 이름을 입력해 주세요.');
+      return;
+    }
+    if (!Number.isFinite(t) || t < 10 || t > 200) {
+      setInfoMsg('총 시수는 10~200 사이로 입력해 주세요.');
+      return;
+    }
+    onSaveInfo(n, Math.round(t));
+    setInfoMsg('저장했습니다.');
+  };
+  const editOf = s => edits[s.id] || {
+    studentId: s.studentId,
+    name: s.name
+  };
+  const setEdit = (s, patch) => {
+    setEdits(prev => ({
+      ...prev,
+      [s.id]: {
+        ...editOf(s),
+        ...patch
+      }
+    }));
+    setRowErr(prev => ({
+      ...prev,
+      [s.id]: ''
+    }));
+  };
+  const saveRow = s => {
+    const e = editOf(s);
+    const sid = e.studentId.trim();
+    const nm = e.name.trim();
+    if (!sid || !nm) {
+      setRowErr(p => ({
+        ...p,
+        [s.id]: '학번과 이름을 모두 입력해 주세요.'
+      }));
+      return;
+    }
+    if (cls.students.some(o => o.id !== s.id && o.studentId === sid)) {
+      setRowErr(p => ({
+        ...p,
+        [s.id]: '같은 학번이 이미 있습니다.'
+      }));
+      return;
+    }
+    onUpdateStudent(s.id, sid, nm);
+    setEdits(prev => {
+      const next = {
+        ...prev
+      };
+      delete next[s.id];
+      return next;
+    });
+  };
+  return React.createElement("div", {
+    className: "fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
+  }, React.createElement("div", {
+    className: "bg-white rounded-2xl max-w-2xl w-full shadow-2xl border border-slate-200 overflow-hidden my-auto"
+  }, React.createElement("div", {
+    className: "bg-slate-900 text-white p-4 sm:p-5 flex items-center justify-between"
+  }, React.createElement("div", {
+    className: "flex items-center gap-2 min-w-0"
+  }, React.createElement(SlidersHorizontal, {
+    className: "w-5 h-5 text-indigo-400 shrink-0"
+  }), React.createElement("h3", {
+    className: "font-extrabold text-base sm:text-lg truncate"
+  }, "\uBD84\uBC18 \uC124\uC815 \xB7 ", cls.name)), React.createElement("button", {
+    type: "button",
+    onClick: onClose,
+    className: "p-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white cursor-pointer"
+  }, React.createElement(X, {
+    className: "w-5 h-5"
+  }))), React.createElement("div", {
+    className: "p-5 space-y-5 max-h-[75vh] overflow-y-auto"
+  }, React.createElement("form", {
+    onSubmit: saveInfo,
+    className: "p-4 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-3"
+  }, React.createElement("h4", {
+    className: "font-extrabold text-sm text-slate-900"
+  }, "1. \uBD84\uBC18 \uC815\uBCF4"), React.createElement("div", {
+    className: "grid grid-cols-1 sm:grid-cols-4 gap-2"
+  }, React.createElement("div", {
+    className: "sm:col-span-3"
+  }, React.createElement("label", {
+    className: "block text-xs font-bold text-slate-600 mb-1"
+  }, "\uBD84\uBC18 \uC774\uB984 (\uAD50\uACFC\uBA85\xB7\uC694\uC77C \uAD50\uC2DC)"), React.createElement("input", {
+    type: "text",
+    value: name,
+    onChange: e => {
+      setName(e.target.value);
+      setInfoMsg('');
+    },
+    placeholder: "\uC608: \uD1B5\uD569\uACFC\uD559 1\uBC18 (\uC6D42\xB7\uBAA93)",
+    className: "w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm font-bold"
+  })), React.createElement("div", null, React.createElement("label", {
+    className: "block text-xs font-bold text-slate-600 mb-1"
+  }, "\uCD1D \uC2DC\uC218"), React.createElement("input", {
+    type: "number",
+    min: "10",
+    max: "200",
+    value: totalSessions,
+    onChange: e => {
+      setTotalSessions(e.target.value);
+      setInfoMsg('');
+    },
+    className: "w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm font-bold"
+  }))), React.createElement("div", {
+    className: "flex items-center justify-between gap-2"
+  }, React.createElement("p", {
+    className: `text-xs font-bold ${infoMsg === '저장했습니다.' ? 'text-emerald-600' : 'text-rose-600'}`
+  }, infoMsg), React.createElement("button", {
+    type: "submit",
+    className: "px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700 cursor-pointer"
+  }, "\uBD84\uBC18 \uC815\uBCF4 \uC800\uC7A5"))), React.createElement("div", {
+    className: "p-4 rounded-2xl border border-slate-200 space-y-3"
+  }, React.createElement("div", {
+    className: "flex flex-wrap items-center justify-between gap-2"
+  }, React.createElement("h4", {
+    className: "font-extrabold text-sm text-slate-900"
+  }, "2. \uD559\uC0DD \uBA85\uB82C (", cls.students.length, "\uBA85)"), React.createElement("input", {
+    type: "text",
+    value: search,
+    onChange: e => setSearch(e.target.value),
+    placeholder: "\uD559\uBC88\xB7\uC774\uB984 \uAC80\uC0C9",
+    className: "px-3 py-1.5 rounded-xl border border-slate-300 text-xs w-36"
+  })), React.createElement("p", {
+    className: "text-[11px] text-slate-500"
+  }, "\uD559\uBC88\uC774\uB098 \uC774\uB984\uC744 \uACE0\uCE5C \uB4A4 [\uC800\uC7A5]\uC744 \uB204\uB974\uC138\uC694. \uD559\uBC88\uC744 \uBC14\uAFB8\uBA74 \uD559\uC0DD \uD654\uBA74\uC5D0\uB294 \uC0C8 \uD559\uBC88\uC73C\uB85C \uB85C\uADF8\uC778\uD569\uB2C8\uB2E4(PIN\uC740 \uADF8\uB300\uB85C)."), cls.students.length === 0 ? React.createElement("div", {
+    className: "py-6 text-center text-xs text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200"
+  }, "\uD559\uC0DD\uC774 \uC5C6\uC2B5\uB2C8\uB2E4. \uC544\uB798 [\uBA85\uB82C \uD1B5\uC9F8\uB85C \uBC14\uAFB8\uAE30]\uB85C \uBA85\uB82C\uC744 \uB123\uC5B4 \uC8FC\uC138\uC694.") : React.createElement("div", {
+    className: "max-h-72 overflow-y-auto border border-slate-200 rounded-xl divide-y divide-slate-100"
+  }, sorted.map(s => {
+    const e = editOf(s);
+    const dirty = e.studentId !== s.studentId || e.name !== s.name;
+    return React.createElement("div", {
+      key: s.id,
+      className: "px-3 py-2"
+    }, React.createElement("div", {
+      className: "flex items-center gap-2"
+    }, React.createElement("input", {
+      type: "text",
+      value: e.studentId,
+      onChange: ev => setEdit(s, {
+        studentId: ev.target.value
+      }),
+      className: "w-24 px-2 py-1.5 rounded-lg border border-slate-300 text-xs font-bold tabular-nums"
+    }), React.createElement("input", {
+      type: "text",
+      value: e.name,
+      onChange: ev => setEdit(s, {
+        name: ev.target.value
+      }),
+      className: "flex-1 min-w-0 px-2 py-1.5 rounded-lg border border-slate-300 text-xs font-bold"
+    }), React.createElement("button", {
+      type: "button",
+      disabled: !dirty,
+      onClick: () => saveRow(s),
+      className: "px-2.5 py-1.5 rounded-lg bg-indigo-600 text-white text-[11px] font-bold cursor-pointer disabled:opacity-30"
+    }, "\uC800\uC7A5"), React.createElement("button", {
+      type: "button",
+      onClick: () => onDeleteStudent(s),
+      title: "\uD559\uC0DD \uC0AD\uC81C",
+      className: "p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+    }, React.createElement(Trash2, {
+      className: "w-4 h-4"
+    }))), rowErr[s.id] && React.createElement("p", {
+      className: "mt-1 text-[11px] font-bold text-rose-600"
+    }, rowErr[s.id]));
+  })), React.createElement("div", {
+    className: "pt-2 border-t border-slate-100 space-y-2"
+  }, React.createElement("h5", {
+    className: "text-xs font-extrabold text-slate-800"
+  }, "\uBA85\uB82C \uD1B5\uC9F8\uB85C \uBC14\uAFB8\uAE30 (\uC0D8\uD50C \uBD84\uBC18\uC744 \uB0B4 \uC218\uC5C5\uC73C\uB85C \uBC14\uAFC0 \uB54C)"), React.createElement("p", {
+    className: "text-[11px] text-slate-500"
+  }, "\uB098\uC774\uC2A4 \uBA85\uB82C\uD45C\uC5D0\uC11C \uD559\uBC88\uACFC \uC774\uB984\uC744 \uD55C \uC904\uC5D0 \uD55C \uBA85\uC529 \uBD99\uC5EC \uB123\uC73C\uC138\uC694. \uC9C0\uAE08 \uD559\uC0DD\uACFC \uADF8 \uCD9C\uACB0\xB7\uC810\uC218\xB7\uAE30\uB85D\uC740 \uBAA8\uB450 \uC9C0\uC6CC\uC9D1\uB2C8\uB2E4. \uD559\uC0DD\uB9CC \uBA87 \uBA85 \uCD94\uAC00\uD558\uB824\uBA74 \uC790\uB9AC \uBC30\uCE58 \uD0ED\uC758 [\uBA85\uB82C\uD45C \uC77C\uAD04 \uB4F1\uB85D]\uC744 \uC4F0\uC138\uC694."), React.createElement("textarea", {
+    rows: 4,
+    value: rosterText,
+    onChange: e => {
+      setRosterText(e.target.value);
+      setRosterErr('');
+    },
+    placeholder: '20101 김하늘\n20102 이준영\n20103 박서현',
+    className: "w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono"
+  }), React.createElement("div", {
+    className: "flex items-center justify-between gap-2"
+  }, React.createElement("span", {
+    className: "text-[11px] text-slate-500"
+  }, parsedRoster.length > 0 ? `인식된 학생 ${parsedRoster.length}명` : ''), React.createElement("button", {
+    type: "button",
+    onClick: () => {
+      if (parsedRoster.length === 0) {
+        setRosterErr('학번과 이름을 한 줄에 한 명씩 입력해 주세요.');
+        return;
+      }
+      onReplaceRoster(parsedRoster);
+    },
+    className: "px-3 py-2 rounded-xl bg-amber-600 text-white text-xs font-bold hover:bg-amber-700 cursor-pointer"
+  }, "\uBA85\uB82C \uD1B5\uC9F8\uB85C \uBC14\uAFB8\uAE30")), rosterErr && React.createElement("p", {
+    className: "text-[11px] font-bold text-rose-600"
+  }, rosterErr))), React.createElement("div", {
+    className: "p-4 rounded-2xl border border-rose-200 bg-rose-50/50 space-y-2"
+  }, React.createElement("h4", {
+    className: "font-extrabold text-sm text-rose-900"
+  }, "3. \uBD84\uBC18 \uC0AD\uC81C"), React.createElement("p", {
+    className: "text-xs text-slate-600"
+  }, "\uC774 \uBD84\uBC18\uACFC \uD559\uC0DD \uAE30\uB85D \uC804\uCCB4\uB97C \uC9C0\uC6C1\uB2C8\uB2E4. \uC0D8\uD50C \uBD84\uBC18\uC744 \uC815\uB9AC\uD560 \uB54C \uC4F0\uC138\uC694."), React.createElement("button", {
+    type: "button",
+    disabled: classCount <= 1,
+    onClick: onDeleteClass,
+    className: "flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-extrabold hover:bg-rose-700 cursor-pointer disabled:opacity-40"
+  }, React.createElement(Trash2, {
+    className: "w-4 h-4"
+  }), React.createElement("span", null, classCount <= 1 ? '마지막 분반은 삭제할 수 없습니다' : '이 분반 삭제'))))));
 }
 function ReportSettingsModal({
   assessment,
