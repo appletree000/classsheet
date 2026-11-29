@@ -1551,7 +1551,7 @@ export default function App() {
     className: "flex items-center gap-1.5"
   }, React.createElement("span", {
     className: "font-extrabold text-base sm:text-lg tracking-tight text-slate-900 truncate"
-  }, "\uD074\uB798\uC2A4\uC2DC\uD2B8"), React.createElement("span", {
+  }, "CLASS"), React.createElement("span", {
     className: "hidden md:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600"
   }, "\uACE0\uAD50\uD559\uC810\uC81C \uC774\uB3D9\uC218\uC5C5 \uD3EC\uD138")), React.createElement("p", {
     className: "text-[11px] text-slate-500 hidden sm:block truncate"
@@ -2263,7 +2263,9 @@ export default function App() {
         return false;
       }
     }
-  }), recordModalStudentId && activeClass && React.createElement(StudentRecordModal, {
+  }), React.createElement("footer", {
+    className: "py-4 text-center text-[11px] text-slate-400 select-none"
+  }, "by. \uC2DC\uD604\uC324"), recordModalStudentId && activeClass && React.createElement(StudentRecordModal, {
     cls: activeClass,
     student: activeClass.students.find(s => s.id === recordModalStudentId),
     onClose: () => setRecordModalStudentId(null),
@@ -2518,7 +2520,7 @@ export default function App() {
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `클래스시트_학기말백업_${formatKstDate()}.json`;
+        a.download = `CLASS_학기말백업_${formatKstDate()}.json`;
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);

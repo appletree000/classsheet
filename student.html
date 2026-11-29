@@ -3,7 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>수업 포털</title>
+<meta name="theme-color" content="#0d9488">
+<meta name="author" content="시현쌤">
+<title>CLASS · 학생</title>
+<link rel="manifest" href="manifest-student.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/class-student-192.png">
+<link rel="apple-touch-icon" href="icons/class-student-192.png">
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; font-family: -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; background: #f1f5f9; color: #0f172a; font-size: 14px; }
@@ -43,6 +48,7 @@
 </head>
 <body>
 <div class="wrap" id="app"><div class="card center muted">불러오는 중...</div></div>
+<footer style="text-align:center;font-size:11px;color:#94a3b8;padding:0 0 20px">by. 시현쌤</footer>
 
 <script>
   var state = { token: null, view: null, classes: [], busy: false };
@@ -113,7 +119,7 @@
     }).join('');
     app.innerHTML =
       '<div class="card">' +
-      '<h1>학생 수업 포털</h1>' +
+      '<h1>CLASS 수업 포털</h1>' +
       '<p class="muted">수강 분반, 학번, 4자리 PIN으로 출결·수행평가·공지를 확인하고 보고서를 제출하세요.</p>' +
       (state.classes.length ? '' : '<div class="err">아직 선생님이 수업 정보를 올리지 않았습니다.</div>') +
       '<form id="loginForm">' +
