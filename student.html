@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>수업 포털</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; background: #f1f5f9; color: #0f172a; font-size: 14px; }
+  .wrap { max-width: 640px; margin: 0 auto; padding: 16px 12px 40px; }
+  .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 16px; margin-bottom: 12px; }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  h2 { font-size: 15px; margin: 0 0 10px; display: flex; align-items: center; gap: 6px; }
+  label { display: block; font-size: 12px; font-weight: 700; color: #334155; margin: 10px 0 4px; }
+  input, select { width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 10px; font-size: 15px; font-weight: 700; background: #fff; }
+  button { cursor: pointer; border: 0; border-radius: 10px; padding: 10px 14px; font-weight: 800; font-size: 14px; }
+  button:disabled { opacity: .55; cursor: default; }
+  .btn-main { background: #0d9488; color: #fff; width: 100%; margin-top: 14px; padding: 12px; }
+  .btn-sub { background: #f1f5f9; color: #334155; border: 1px solid #e2e8f0; font-size: 12px; padding: 8px 10px; }
+  .btn-amber { background: #d97706; color: #fff; }
+  .err { margin-top: 10px; padding: 10px; border-radius: 10px; background: #fff1f2; border: 1px solid #fecdd3; color: #be123c; font-size: 12px; font-weight: 700; }
+  .ok { margin-top: 10px; padding: 10px; border-radius: 10px; background: #ecfdf5; border: 1px solid #a7f3d0; color: #047857; font-size: 12px; font-weight: 700; }
+  .muted { color: #64748b; font-size: 12px; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .chip { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 800; }
+  .chip-red { background: #e11d48; color: #fff; } .chip-teal { background: #ccfbf1; color: #115e59; }
+  .chip-gray { background: #e2e8f0; color: #334155; } .chip-amber { background: #fef3c7; color: #92400e; }
+  .chip-green { background: #d1fae5; color: #065f46; } .chip-rose { background: #ffe4e6; color: #be123c; }
+  .bar { height: 10px; background: #e2e8f0; border-radius: 99px; overflow: hidden; margin: 8px 0; }
+  .bar > div { height: 100%; background: #14b8a6; }
+  .grid3 { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+  .box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px; }
+  .big { font-size: 24px; font-weight: 800; }
+  .pre { white-space: pre-line; background: #f8fafc; border: 1px solid #f1f5f9; border-radius: 10px; padding: 10px; line-height: 1.6; font-size: 13px; }
+  .sess { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 6px; max-height: 220px; overflow-y: auto; margin-top: 8px; }
+  .sess div { display: flex; justify-content: space-between; padding: 6px 8px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; font-size: 12px; }
+  .filelist { margin: 8px 0 0; padding: 0; list-style: none; font-size: 12px; }
+  .filelist li { padding: 6px 8px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; margin-top: 4px; display: flex; justify-content: space-between; gap: 6px; word-break: break-all; }
+  .hidden { display: none; }
+  .pinbox { background: #fffbeb; border-color: #fcd34d; }
+  .center { text-align: center; }
+</style>
+</head>
+<body>
+<div class="wrap" id="app"><div class="card center muted">불러오는 중...</div></div>
+
+<script>
+  var state = { token: null, view: null, classes: [], busy: false };
+  var app = document.getElementById('app');
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  // 선생님 구글 드라이브의 앱스크립트 서버 (데이터·제출 파일은 모두 그쪽에 저장)
+  var SERVER_URL = 'https://script.google.com/macros/s/AKfycbysQIei5hDjLMmLK7O8AIHadnck6BKzpsWnnC4BYPTFQDekJhsQMR6NuWsZN8QlH3dy/exec';
+
+  var ACTIONS = {
+    studentClasses: function () { return { action: 'student.classes' }; },
+    studentLogin: function (classId, studentId, pin) { return { action: 'student.login', classId: classId, studentId: studentId, pin: pin }; },
+    studentView: function (token) { return { action: 'student.view', token: token }; },
+    studentLogout: function (token) { return { action: 'student.logout', token: token }; },
+    studentSetPin: function (token, newPin) { return { action: 'student.setPin', token: token, newPin: newPin }; },
+    studentUploadFile: function (token, assessmentId, file) { return { action: 'student.upload', token: token, assessmentId: assessmentId, file: file }; },
+    studentDiscardUploads: function (token, assessmentId) { return { action: 'student.discard', token: token, assessmentId: assessmentId }; },
+    studentFinalize: function (token, assessmentId) { return { action: 'student.finalize', token: token, assessmentId: assessmentId }; }
+  };
+
+  function call(fn) {
+    var args = Array.prototype.slice.call(arguments, 1);
+    var body = ACTIONS[fn].apply(null, args);
+    // Content-Type을 지정하지 않음(text/plain) → 앱스크립트가 사전 요청 없이 받음
+    return fetch(SERVER_URL, { method: 'POST', body: JSON.stringify(body) })
+      .then(function (res) {
+        return res.json().catch(function () {
+          throw new Error('서버 응답을 읽지 못했습니다. 잠시 후 다시 시도해 주세요.');
+        });
+      }, function () {
+        throw new Error('서버에 연결하지 못했습니다. 인터넷 연결을 확인해 주세요.');
+      })
+      .then(function (json) {
+        if (!json.ok) throw new Error(json.error || '서버 오류가 발생했습니다.');
+        return json.result;
+      });
+  }
+  function fmtSize(n) {
+    return n >= 1024 * 1024 ? (n / 1024 / 1024).toFixed(1) + 'MB' : Math.max(1, Math.round(n / 1024)) + 'KB';
+  }
+  function fmtDue(s) {
+    if (!s) return '';
+    return String(s).replace('T', ' ');
+  }
+  function ddayLabel(due) {
+    if (!due) return null;
+    var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(due);
+    if (!m) return null;
+    var t = new Date(+m[1], +m[2] - 1, +m[3]);
+    var n = new Date(); n.setHours(0, 0, 0, 0);
+    var d = Math.round((t - n) / 86400000);
+    if (d === 0) return { label: 'D-Day', urgent: true };
+    if (d > 0) return { label: 'D-' + d, urgent: d <= 3 };
+    return { label: '마감 지남', urgent: true };
+  }
+  function statusKo(s) {
+    return s === 'present' ? '출석' : s === 'absent' ? '결석' : s === 'late' ? '지각' : s;
+  }
+
+  /* ---------------- 로그인 ---------------- */
+  function renderLogin(errMsg) {
+    var opts = state.classes.map(function (c) {
+      return '<option value="' + esc(c.classId) + '">' + esc(c.name) + '</option>';
+    }).join('');
+    app.innerHTML =
+      '<div class="card">' +
+      '<h1>학생 수업 포털</h1>' +
+      '<p class="muted">수강 분반, 학번, 4자리 PIN으로 출결·수행평가·공지를 확인하고 보고서를 제출하세요.</p>' +
+      (state.classes.length ? '' : '<div class="err">아직 선생님이 수업 정보를 올리지 않았습니다.</div>') +
+      '<form id="loginForm">' +
+      '<label>1. 수강 분반</label><select id="cls">' + opts + '</select>' +
+      '<label>2. 학번</label><input id="sid" inputmode="numeric" maxlength="5" placeholder="예: 20103" required>' +
+      '<label>3. 4자리 PIN (처음에는 0000)</label><input id="pin" type="password" inputmode="numeric" maxlength="4" placeholder="••••" required>' +
+      '<div id="loginErr" class="' + (errMsg ? 'err' : 'hidden') + '">' + esc(errMsg || '') + '</div>' +
+      '<button class="btn-main" id="loginBtn" type="submit">내 수업 현황 조회하기</button>' +
+      '</form></div>';
+    var saved = localStorage.getItem('portal_last_class');
+    if (saved) document.getElementById('cls').value = saved;
+    document.getElementById('pin').addEventListener('input', function (e) {
+      e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4);
+    });
+    document.getElementById('loginForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var btn = document.getElementById('loginBtn');
+      var classId = document.getElementById('cls').value;
+      btn.disabled = true; btn.textContent = '확인 중...';
+      call('studentLogin', classId, document.getElementById('sid').value, document.getElementById('pin').value)
+        .then(function (res) {
+          state.token = res.token; state.view = res.view;
+          sessionStorage.setItem('portal_token', res.token);
+          localStorage.setItem('portal_last_class', classId);
+          renderMain();
+        })
+        .catch(function (err) {
+          btn.disabled = false; btn.textContent = '내 수업 현황 조회하기';
+          var box = document.getElementById('loginErr');
+          box.className = 'err'; box.textContent = err.message;
+        });
+    });
+  }
+
+  /* ---------------- 로그인 후 화면 ---------------- */
+  function renderMain(flash) {
+    var v = state.view;
+    var d = v.data || {};
+    var att = d.attendance || { present: 0, absent: 0, late: 0, rate: 0, total: 0, sessions: [] };
+    var html = '';
+
+    html += '<div class="card row"><div><span class="chip chip-teal">' + esc(v.className) + '</span>' +
+      '<h1 style="margin-top:6px">' + esc(v.studentId) + ' ' + esc(v.name) + '</h1></div>' +
+      '<div><button class="btn-sub" id="pinToggle">PIN 변경</button> <button class="btn-sub" id="logout">로그아웃</button></div></div>';
+
+    if (flash) html += '<div class="ok" style="margin-top:0;margin-bottom:12px">' + esc(flash) + '</div>';
+
+    html += '<form class="card pinbox ' + (v.pinSet ? 'hidden' : '') + '" id="pinForm">' +
+      '<h2>🔑 본인만 아는 4자리 PIN으로 바꿔 주세요</h2>' +
+      '<p class="muted">' + (v.pinSet ? '새 PIN을 입력하세요.' : '지금은 초기 PIN(0000)입니다. 잊으면 교과 선생님께 초기화를 요청하세요.') + '</p>' +
+      '<div class="row"><input id="newPin" type="password" inputmode="numeric" maxlength="4" placeholder="새 4자리">' +
+      '<button class="btn-amber" type="submit">변경 저장</button></div>' +
+      '<div id="pinErr" class="hidden"></div></form>';
+
+    // 보고서 제출
+    if ((v.tasks || []).length) {
+      html += '<div class="card"><h2>📤 수행평가 보고서 제출</h2>';
+      v.tasks.forEach(function (t, idx) {
+        var dd = ddayLabel(t.due);
+        var sub = t.submission;
+        html += '<div class="box" style="margin-bottom:10px">' +
+          '<div class="row"><strong>' + esc(t.title) + '</strong><span>' +
+          (dd ? '<span class="chip ' + (dd.urgent ? 'chip-red' : 'chip-teal') + '">' + esc(dd.label) + '</span> ' : '') +
+          (sub ? '<span class="chip ' + (sub.late ? 'chip-amber' : 'chip-green') + '">' + (sub.late ? '늦은 제출' : '제출 완료') + '</span>'
+               : '<span class="chip chip-gray">미제출</span>') +
+          '</span></div>' +
+          '<p class="muted" style="margin:6px 0">' +
+          (t.start ? '시작 ' + esc(fmtDue(t.start)) + ' · ' : '') + (t.due ? '마감 ' + esc(fmtDue(t.due)) : '마감 없음') +
+          ' · 파일 최대 ' + t.maxFiles + '개, 각 ' + v.maxFileMb + 'MB 이하</p>' +
+          (t.guide ? '<div class="pre">' + esc(t.guide) + '</div>' : '');
+        if (sub) {
+          html += '<p class="muted" style="margin:8px 0 0">접수: ' + esc(sub.submittedAt) + (sub.count > 1 ? ' (' + sub.count + '번째 제출)' : '') + '</p>' +
+            '<ul class="filelist">' + sub.files.map(function (f) {
+              return '<li><span>' + esc(f.name) + '</span><span class="muted">' + fmtSize(f.size || 0) + '</span></li>';
+            }).join('') + '</ul>';
+        }
+        if (t.status === 'notStarted') {
+          html += '<p class="muted" style="margin-top:8px">아직 제출 기간이 아닙니다.</p>';
+        } else {
+          html += '<div style="margin-top:10px">' +
+            (t.status === 'late' ? '<p class="muted" style="color:#b45309;font-weight:700">마감이 지났습니다. 지금 내면 늦은 제출로 기록됩니다.</p>' : '') +
+            '<input type="file" id="file' + idx + '" multiple accept="' + v.allowedExt.map(function (e) { return '.' + e; }).join(',') + '">' +
+            '<ul class="filelist" id="picked' + idx + '"></ul>' +
+            '<div id="upErr' + idx + '" class="hidden"></div>' +
+            '<button class="btn-main" id="upBtn' + idx + '" disabled>' + (sub ? '다시 제출하기 (이전 파일은 바뀜)' : '제출하기') + '</button></div>';
+        }
+        html += '</div>';
+      });
+      html += '</div>';
+    }
+
+    // 출결
+    html += '<div class="card"><h2>✅ 내 수업 출결 현황</h2>' +
+      '<div class="row"><span class="muted">현재 출석률 (진행 ' + (att.total || 0) + '차시 기준)</span><span class="big" style="color:#0f766e">' + (att.rate || 0) + '%</span></div>' +
+      '<div class="bar"><div style="width:' + Math.min(100, att.rate || 0) + '%"></div></div>' +
+      '<div class="row" style="font-weight:800;font-size:12px"><span style="color:#047857">출석 ' + att.present + '회</span><span style="color:#d97706">지각 ' + att.late + '회</span><span style="color:#e11d48">결석 ' + att.absent + '회</span></div>' +
+      '<p class="muted" style="margin-top:10px">고교학점제 규정에 따라 과목별 총 수업 시수의 2/3 이상 출석해야 학점 이수가 인정됩니다.</p>' +
+      (att.needsCare ? '<div class="err">출석률 관리가 필요합니다. 교과 선생님께 문의하세요.</div>' : '') +
+      '<button class="btn-sub" id="sessToggle" style="margin-top:8px">날짜·교시별 출결 보기</button>' +
+      '<div class="sess hidden" id="sessList">' + (att.sessions || []).slice().reverse().map(function (s) {
+        return '<div><span>' + esc(s[0]) + '</span><strong>' + esc(statusKo(s[1])) + '</strong></div>';
+      }).join('') + '</div></div>';
+
+    // 점수
+    var scores = d.scores || [];
+    html += '<div class="card"><h2>🏅 내 수행평가 점수</h2>' +
+      (d.hiddenCount ? '<p class="muted">채점 중인 평가 ' + d.hiddenCount + '건은 선생님 공개 후 표시됩니다.</p>' : '') +
+      (scores.length ? '<div class="grid3">' + scores.map(function (s) {
+        return '<div class="box"><strong>' + esc(s.title) + '</strong><div style="margin-top:6px">' +
+          (s.score === null || s.score === undefined
+            ? '<span class="chip chip-gray">미응시 (-)</span>'
+            : '<span class="big">' + esc(s.score) + '</span> <span class="muted">/ ' + esc(s.maxScore) + '점</span>') +
+          '</div></div>';
+      }).join('') + '</div>' : '<p class="muted">현재 공개된 점수가 없습니다.</p>') + '</div>';
+
+    // 공지
+    var notices = (v.notices || []).slice().sort(function (a, b) { return Number(!!b.isPinned) - Number(!!a.isPinned); });
+    html += '<div class="card"><h2>📢 수업 공지 (' + notices.length + '건)</h2>' + notices.map(function (n) {
+      var dd = ddayLabel(n.targetDate);
+      return '<div class="box" style="margin-bottom:8px">' +
+        (n.isPinned ? '<span class="chip chip-teal">중요</span> ' : '') +
+        '<span class="chip ' + (n.category === '지필평가' ? 'chip-rose' : n.category === '수행평가' ? 'chip-amber' : 'chip-gray') + '">' + esc(n.category) + '</span> ' +
+        (dd ? '<span class="chip ' + (dd.urgent ? 'chip-red' : 'chip-teal') + '">' + esc(dd.label) + '</span>' : '') +
+        '<h3 style="font-size:14px;margin:8px 0">' + esc(n.title) + '</h3><div class="pre">' + esc(n.content) + '</div>' +
+        '<p class="muted" style="margin:6px 0 0">게시일 ' + esc(n.createdAt) + (n.targetDate ? ' · 기준일 ' + esc(n.targetDate) : '') + '</p></div>';
+    }).join('') + '</div>';
+
+    app.innerHTML = html;
+    bindMain();
+  }
+
+  function bindMain() {
+    var v = state.view;
+    document.getElementById('logout').onclick = function () {
+      call('studentLogout', state.token).catch(function () {});
+      state.token = null; state.view = null;
+      sessionStorage.removeItem('portal_token');
+      renderLogin();
+    };
+    document.getElementById('pinToggle').onclick = function () {
+      document.getElementById('pinForm').classList.toggle('hidden');
+    };
+    document.getElementById('sessToggle').onclick = function () {
+      document.getElementById('sessList').classList.toggle('hidden');
+    };
+    document.getElementById('newPin').addEventListener('input', function (e) {
+      e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4);
+    });
+    document.getElementById('pinForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var box = document.getElementById('pinErr');
+      call('studentSetPin', state.token, document.getElementById('newPin').value)
+        .then(function (view) { state.view = view; renderMain('PIN 번호가 변경되었습니다.'); })
+        .catch(function (err) { handleErr(err, box); });
+    });
+
+    (v.tasks || []).forEach(function (t, idx) {
+      var input = document.getElementById('file' + idx);
+      if (!input) return;
+      var btn = document.getElementById('upBtn' + idx);
+      var picked = document.getElementById('picked' + idx);
+      var errBox = document.getElementById('upErr' + idx);
+      input.addEventListener('change', function () {
+        var files = Array.prototype.slice.call(input.files || []);
+        var problems = [];
+        if (files.length > t.maxFiles) problems.push('파일은 최대 ' + t.maxFiles + '개까지 고를 수 있습니다.');
+        files.forEach(function (f) {
+          var ext = (f.name.split('.').pop() || '').toLowerCase();
+          if (v.allowedExt.indexOf(ext) < 0) problems.push('올릴 수 없는 형식: ' + f.name);
+          if (f.size > v.maxFileMb * 1024 * 1024) problems.push(v.maxFileMb + 'MB 초과: ' + f.name);
+        });
+        picked.innerHTML = files.map(function (f) {
+          return '<li><span>' + esc(f.name) + '</span><span class="muted">' + fmtSize(f.size) + '</span></li>';
+        }).join('');
+        if (problems.length) { errBox.className = 'err'; errBox.textContent = problems.join(' / '); btn.disabled = true; }
+        else { errBox.className = 'hidden'; btn.disabled = files.length === 0; }
+      });
+      btn.addEventListener('click', function () { submitFiles(t, input, btn, errBox); });
+    });
+  }
+
+  function readAsBase64(file) {
+    return new Promise(function (resolve, reject) {
+      var r = new FileReader();
+      r.onload = function () { resolve(String(r.result).split(',')[1] || ''); };
+      r.onerror = function () { reject(new Error('파일을 읽지 못했습니다: ' + file.name)); };
+      r.readAsDataURL(file);
+    });
+  }
+
+  function submitFiles(task, input, btn, errBox) {
+    var files = Array.prototype.slice.call(input.files || []);
+    if (!files.length || state.busy) return;
+    if (task.submission && !confirm('이미 낸 파일이 새 파일로 바뀝니다. 다시 제출할까요?')) return;
+    state.busy = true; btn.disabled = true; input.disabled = true;
+    errBox.className = 'hidden';
+    var i = 0;
+    call('studentDiscardUploads', state.token, task.assessmentId)
+      .then(function next() {
+        if (i >= files.length) return null;
+        var f = files[i];
+        btn.textContent = '올리는 중... (' + (i + 1) + '/' + files.length + ') ' + f.name;
+        return readAsBase64(f).then(function (b64) {
+          return call('studentUploadFile', state.token, task.assessmentId, { name: f.name, mimeType: f.type, base64: b64 });
+        }).then(function () { i++; return next(); });
+      })
+      .then(function () {
+        btn.textContent = '제출 마무리 중...';
+        return call('studentFinalize', state.token, task.assessmentId);
+      })
+      .then(function (view) {
+        state.busy = false; state.view = view;
+        renderMain('「' + task.title + '」 보고서가 제출되었습니다.');
+        window.scrollTo(0, 0);
+      })
+      .catch(function (err) {
+        state.busy = false;
+        call('studentDiscardUploads', state.token, task.assessmentId).catch(function () {});
+        input.disabled = false; btn.disabled = false;
+        btn.textContent = task.submission ? '다시 제출하기 (이전 파일은 바뀜)' : '제출하기';
+        handleErr(err, errBox);
+      });
+  }
+
+  function handleErr(err, box) {
+    if (/로그인이 만료/.test(err.message)) {
+      sessionStorage.removeItem('portal_token');
+      state.token = null;
+      renderLogin(err.message);
+      return;
+    }
+    box.className = 'err'; box.textContent = err.message;
+  }
+
+  /* ---------------- 시작 ---------------- */
+  call('studentClasses')
+    .then(function (classes) {
+      state.classes = classes || [];
+      var token = sessionStorage.getItem('portal_token');
+      if (!token) return renderLogin();
+      return call('studentView', token)
+        .then(function (view) { state.token = token; state.view = view; renderMain(); })
+        .catch(function () { sessionStorage.removeItem('portal_token'); renderLogin(); });
+    })
+    .catch(function (err) {
+      app.innerHTML = '<div class="card err">서버에 연결하지 못했습니다: ' + esc(err.message) + '</div>';
+    });
+</script>
+</body>
+</html>
