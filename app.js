@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { Users, UserCheck, Camera, Mic, Square, Plus, Trash2, RotateCcw, Copy, Download, AlertTriangle, Pin, Lock, Unlock, Eye, EyeOff, ArrowUpDown, LayoutGrid, ClipboardList, Megaphone, GraduationCap, Search, X, Sparkles, Calendar, KeyRound, Upload, CheckCircle2, Info, BookOpen, UserPlus, ChevronRight, Award, Volume2, ShieldCheck, SlidersHorizontal, FileSpreadsheet } from 'lucide-react';
+import { Users, UserCheck, Camera, Mic, Square, Plus, Trash2, RotateCcw, Copy, Download, AlertTriangle, Pin, Lock, Unlock, Eye, EyeOff, ArrowUpDown, LayoutGrid, ClipboardList, Megaphone, GraduationCap, Search, X, Sparkles, Calendar, KeyRound, Upload, CheckCircle2, Info, BookOpen, UserPlus, Award, Volume2, ShieldCheck, SlidersHorizontal, FileSpreadsheet } from 'lucide-react';
 
 /**
  * ============================================================================
@@ -7,9 +7,6 @@ import { Users, UserCheck, Camera, Mic, Square, Plus, Trash2, RotateCcw, Copy, D
  * ============================================================================
  */
 const STORAGE_KEY = 'hs_credit_class_portal_v2';
-const LOGIN_GUARD_KEY = 'hs_credit_student_login_guard_v1';
-const LOGIN_MAX_FAILS = 5;
-const LOGIN_LOCK_MS = 60 * 1000;
 const QUICK_TAGS = ['#발표우수', '#심화질문', '#실험주도', '#모둠협업', '#자료분석'];
 const MAX_CLASSES = 5;
 
@@ -36,159 +33,6 @@ function compressImageSourceToJpeg(imgElement, maxWidth = 1000, quality = 0.75) 
     width: canvas.width,
     height: canvas.height
   };
-}
-
-// 테스트용 학생 탐구보고서 샘플 이미지를 생성 후 실제 JPEG 75% 압축 파이프라인 통과
-function createCompressedSampleReport(studentLabel = '학생', topic = '세포막의 선택적 투과성 실험') {
-  return new Promise(resolve => {
-    const svg = `
-      <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800" viewBox="0 0 1200 800">
-        <rect width="1200" height="800" fill="#ffffff"/>
-        <rect x="30" y="30" width="1140" height="740" rx="20" fill="#f8fafc" stroke="#cbd5e1" stroke-width="3"/>
-        <rect x="30" y="30" width="1140" height="96" rx="20" fill="#eef2ff"/>
-        <text x="64" y="88" font-family="sans-serif" font-size="30" font-weight="bold" fill="#312e81">
-          [생명과학Ⅰ 탐구 활동지] ${topic}
-        </text>
-        <text x="900" y="88" font-family="sans-serif" font-size="24" font-weight="bold" fill="#4338ca">
-          작성자: ${studentLabel}
-        </text>
-        <text x="64" y="185" font-family="sans-serif" font-size="24" font-weight="bold" fill="#1e293b">
-          1. 실험 가설 및 변인 통제 설계
-        </text>
-        <text x="80" y="228" font-family="sans-serif" font-size="21" fill="#475569">
-          • 저장액, 등장액, 고장액 농도에 따른 양파 표피세포의 원형질 분리 현상 정량 비교
-        </text>
-        <text x="80" y="264" font-family="sans-serif" font-size="21" fill="#475569">
-          • 삼투압 차이에 의한 물 분자의 순이동 방향을 반투과성 막 모형으로 도식화함
-        </text>
-        <rect x="80" y="305" width="480" height="270" rx="14" fill="#ffffff" stroke="#94a3b8" stroke-width="2"/>
-        <ellipse cx="215" cy="430" rx="80" ry="48" fill="#dcfce7" stroke="#16a34a" stroke-width="3"/>
-        <ellipse cx="215" cy="430" rx="42" ry="24" fill="#86efac" stroke="#15803d" stroke-width="2"/>
-        <text x="150" y="525" font-family="sans-serif" font-size="19" fill="#166534">고장액 (원형질 분리)</text>
-        <ellipse cx="425" cy="430" rx="84" ry="52" fill="#dbeafe" stroke="#2563eb" stroke-width="3"/>
-        <ellipse cx="425" cy="430" rx="76" ry="45" fill="#93c5fd" stroke="#1d4ed8" stroke-width="2"/>
-        <text x="368" y="525" font-family="sans-serif" font-size="19" fill="#1e40af">저장액 (팽윤 상태)</text>
-        <rect x="595" y="305" width="525" height="270" rx="14" fill="#ffffff" stroke="#94a3b8" stroke-width="2"/>
-        <text x="625" y="352" font-family="sans-serif" font-size="24" font-weight="bold" fill="#1e293b">
-          2. 실험 결과 해석 및 심화 고찰
-        </text>
-        <text x="625" y="398" font-family="sans-serif" font-size="20" fill="#334155">
-          식물 세포는 단단한 세포벽이 존재하여 저장액에서도
-        </text>
-        <text x="625" y="434" font-family="sans-serif" font-size="20" fill="#334155">
-          용혈 현상이 일어나지 않고 팽압이 유지됨을
-        </text>
-        <text x="625" y="470" font-family="sans-serif" font-size="20" fill="#334155">
-          광학현미경 400배 배율 관찰을 통해 검증함.
-        </text>
-        <rect x="64" y="620" width="1072" height="96" rx="14" fill="#f0fdf4" stroke="#bbf7d0" stroke-width="2"/>
-        <text x="96" y="676" font-family="sans-serif" font-size="22" font-weight="bold" fill="#15803d">
-          ✓ 교사 확인 스탬프: 변인 통제 논리가 명확하며 모둠 실험 데이터 오차 분석을 주도함
-        </text>
-      </svg>
-    `;
-    const svgUrl = `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
-    const img = new Image();
-    img.onload = () => {
-      resolve(compressImageSourceToJpeg(img, 1000, 0.75));
-    };
-    img.onerror = () => {
-      resolve({
-        dataUrl: svgUrl,
-        sizeKb: 48,
-        width: 1000,
-        height: 667
-      });
-    };
-    img.src = svgUrl;
-  });
-}
-
-// 초기 더미 데이터용 경량 SVG Data URL (동기 생성)
-function createSyncSampleReportSvg(studentLabel = '학생', topic = '세포막의 선택적 투과성 실험') {
-  const svg = `
-    <svg xmlns="http://www.w3.org/2000/svg" width="800" height="520" viewBox="0 0 800 520">
-      <rect width="800" height="520" fill="#ffffff"/>
-      <rect x="20" y="20" width="760" height="480" rx="14" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2"/>
-      <rect x="20" y="20" width="760" height="64" rx="14" fill="#eef2ff"/>
-      <text x="42" y="60" font-family="sans-serif" font-size="20" font-weight="bold" fill="#312e81">
-        [생명과학Ⅰ 탐구 활동지] ${topic}
-      </text>
-      <text x="590" y="60" font-family="sans-serif" font-size="16" font-weight="bold" fill="#4338ca">
-        ${studentLabel}
-      </text>
-      <text x="42" y="122" font-family="sans-serif" font-size="16" font-weight="bold" fill="#1e293b">
-        1. 실험 가설 및 변인 통제
-      </text>
-      <text x="52" y="150" font-family="sans-serif" font-size="14" fill="#475569">
-        • 저장액·등장액·고장액 농도 변화에 따른 양파 표피세포의 원형질 분리 현상 관찰
-      </text>
-      <rect x="52" y="176" width="320" height="190" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/>
-      <ellipse cx="145" cy="265" rx="52" ry="32" fill="#dcfce7" stroke="#16a34a" stroke-width="2"/>
-      <ellipse cx="145" cy="265" rx="28" ry="16" fill="#86efac" stroke="#15803d" stroke-width="1.5"/>
-      <text x="102" y="330" font-family="sans-serif" font-size="13" fill="#166534">고장액 (원형질 분리)</text>
-      <ellipse cx="285" cy="265" rx="55" ry="34" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
-      <ellipse cx="285" cy="265" rx="48" ry="29" fill="#93c5fd" stroke="#1d4ed8" stroke-width="1.5"/>
-      <text x="246" y="330" font-family="sans-serif" font-size="13" fill="#1e40af">저장액 (팽윤 상태)</text>
-      <rect x="396" y="176" width="352" height="190" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/>
-      <text x="416" y="210" font-family="sans-serif" font-size="16" font-weight="bold" fill="#1e293b">
-        2. 실험 결과 해석 및 고찰
-      </text>
-      <text x="416" y="242" font-family="sans-serif" font-size="13" fill="#334155">
-        식물 세포는 세포벽이 존재하여 저장액에서도
-      </text>
-      <text x="416" y="266" font-family="sans-serif" font-size="13" fill="#334155">
-        용혈이 일어나지 않고 팽압이 유지됨을 검증함.
-      </text>
-      <rect x="42" y="396" width="716" height="68" rx="10" fill="#f0fdf4" stroke="#bbf7d0"/>
-      <text x="64" y="436" font-family="sans-serif" font-size="15" font-weight="bold" fill="#15803d">
-        ✓ 교사 확인: 실험 설계 논리성이 우수하며 데이터 오차 보정에 주도적으로 참여함
-      </text>
-    </svg>
-  `;
-  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
-}
-
-// 테스트용 실제 재생 가능한 짧은 오디오(WAV Data URL) 생성
-function createSampleAudioWavDataUrl() {
-  const sampleRate = 8000;
-  const duration = 2.4;
-  const numSamples = Math.floor(sampleRate * duration);
-  const buffer = new ArrayBuffer(44 + numSamples * 2);
-  const view = new DataView(buffer);
-  const writeString = (offset, str) => {
-    for (let i = 0; i < str.length; i++) {
-      view.setUint8(offset + i, str.charCodeAt(i));
-    }
-  };
-  writeString(0, 'RIFF');
-  view.setUint32(4, 36 + numSamples * 2, true);
-  writeString(8, 'WAVE');
-  writeString(12, 'fmt ');
-  view.setUint32(16, 16, true);
-  view.setUint16(20, 1, true);
-  view.setUint16(22, 1, true);
-  view.setUint32(24, sampleRate, true);
-  view.setUint32(28, sampleRate * 2, true);
-  view.setUint16(32, 2, true);
-  view.setUint16(34, 16, true);
-  writeString(36, 'data');
-  view.setUint32(40, numSamples * 2, true);
-  const notes = [523.25, 659.25, 783.99, 659.25, 1046.5];
-  for (let i = 0; i < numSamples; i++) {
-    const t = i / sampleRate;
-    const noteIdx = Math.min(notes.length - 1, Math.floor(t / duration * notes.length));
-    const freq = notes[noteIdx];
-    const env = Math.sin(Math.PI * (t % (duration / notes.length) / (duration / notes.length)));
-    const sample = Math.sin(2 * Math.PI * freq * t) * 0.25 * env;
-    view.setInt16(44 + i * 2, sample * 32767, true);
-  }
-  const bytes = new Uint8Array(buffer);
-  let binary = '';
-  for (let i = 0; i < bytes.byteLength; i++) {
-    binary += String.fromCharCode(bytes[i]);
-  }
-  return `data:audio/wav;base64,${btoa(binary)}`;
 }
 
 /**
@@ -286,13 +130,6 @@ function randomSalt() {
 }
 const hashTeacherPassword = (password, salt) => sha256Hex(`teacher|${salt}|${password}`);
 const hashStudentPin = (studentKey, pin) => sha256Hex(`pin|${studentKey}|${pin}`);
-
-// pinHash가 없으면 초기 PIN(0000) 상태. 예전 데이터의 평문 pin도 이전 전까지 인정
-async function verifyStudentPin(student, pin) {
-  if (student.pinHash) return (await hashStudentPin(student.id, pin)) === student.pinHash;
-  if (typeof student.pin === 'string') return student.pin === pin;
-  return pin === '0000';
-}
 async function verifyTeacherPassword(data, password) {
   if (!data.teacherPasswordHash || !data.teacherSalt) return false;
   return (await hashTeacherPassword(password, data.teacherSalt)) === data.teacherPasswordHash;
@@ -767,476 +604,31 @@ function calculateDDay(targetDateStr) {
 
 /**
  * ============================================================================
- * 초기 데이터 생성 (2026년 2학기 기준 · 3개 분반 · 동명이인 안전 키 · 미응시/0점 구분)
+ * 처음 데이터: 빈 분반 1개로 시작 (샘플 학생·점수·사진 없음)
+ * - 다른 기기에서 쓰던 데이터는 잠금 화면의 [다른 기기 데이터 불러오기]로 받음
  * ============================================================================
  */
 function buildInitialData() {
-  // 2026년 11월 30일 기준 현실적인 고교학점제 수업 차시 (연강 포함)
-  const sessionsA = ['09/02', '09/04', '09/09', '09/11', '09/16', '09/18', '09/23', '09/25', '10/07', '10/14', '10/21', '10/23', '10/28', '11/04', '11/11', '11/18', '11/20', '11/25', '11/27', '11/30'];
-  const sessionsB = ['09/03', '09/05', '09/10', '09/12', '09/17', '09/19', '09/24', '09/26', '10/08', '10/15', '10/22', '10/24', '10/29', '11/05', '11/12', '11/19', '11/21', '11/26', '11/28', '11/30'];
-  const sessionsC = ['09/03', '09/06', '09/10', '09/13', '09/17', '09/20', '09/24', '09/27', '10/08', '10/15', '10/22', '10/25', '10/29', '11/05', '11/12', '11/19', '11/22', '11/26', '11/29', '11/30'];
-
-  // 동명이인(20205 이도현, 20714 이도현) 포함 혼합반 명렬
-  const rawStudentsA = [{
-    id: 'a-01',
-    studentId: '20103',
-    name: '김민준'
-  }, {
-    id: 'a-02',
-    studentId: '20114',
-    name: '정서윤'
-  }, {
-    id: 'a-03',
-    studentId: '20205',
-    name: '이도현'
-  }, {
-    id: 'a-04',
-    studentId: '20219',
-    name: '박수아'
-  }, {
-    id: 'a-05',
-    studentId: '20302',
-    name: '최지훈'
-  }, {
-    id: 'a-06',
-    studentId: '20316',
-    name: '강하은'
-  }, {
-    id: 'a-07',
-    studentId: '20408',
-    name: '윤재원'
-  }, {
-    id: 'a-08',
-    studentId: '20421',
-    name: '한지민'
-  }, {
-    id: 'a-09',
-    studentId: '20504',
-    name: '송시우'
-  }, {
-    id: 'a-10',
-    studentId: '20518',
-    name: '오채원'
-  }, {
-    id: 'a-11',
-    studentId: '20601',
-    name: '임준서'
-  }, {
-    id: 'a-12',
-    studentId: '20612',
-    name: '신유나'
-  }, {
-    id: 'a-13',
-    studentId: '20709',
-    name: '권태양'
-  }, {
-    id: 'a-14',
-    studentId: '20714',
-    name: '이도현'
-  }, {
-    id: 'a-15',
-    studentId: '20806',
-    name: '안현우'
-  }, {
-    id: 'a-16',
-    studentId: '20815',
-    name: '배소율'
-  }, {
-    id: 'a-17',
-    studentId: '20911',
-    name: '조민재'
-  }, {
-    id: 'a-18',
-    studentId: '20920',
-    name: '서예린'
-  }];
-  const rawStudentsB = [{
-    id: 'b-01',
-    studentId: '20107',
-    name: '강민서'
-  }, {
-    id: 'b-02',
-    studentId: '20121',
-    name: '노준혁'
-  }, {
-    id: 'b-03',
-    studentId: '20202',
-    name: '문채린'
-  }, {
-    id: 'b-04',
-    studentId: '20215',
-    name: '백승민'
-  }, {
-    id: 'b-05',
-    studentId: '20309',
-    name: '손하린'
-  }, {
-    id: 'b-06',
-    studentId: '20323',
-    name: '유건우'
-  }, {
-    id: 'b-07',
-    studentId: '20404',
-    name: '장서현'
-  }, {
-    id: 'b-08',
-    studentId: '20418',
-    name: '전우진'
-  }, {
-    id: 'b-09',
-    studentId: '20510',
-    name: '차지유'
-  }, {
-    id: 'b-10',
-    studentId: '20524',
-    name: '하준호'
-  }, {
-    id: 'b-11',
-    studentId: '20606',
-    name: '홍수빈'
-  }, {
-    id: 'b-12',
-    studentId: '20619',
-    name: '고은찬'
-  }, {
-    id: 'b-13',
-    studentId: '20703',
-    name: '남궁민'
-  }, {
-    id: 'b-14',
-    studentId: '20717',
-    name: '류지아'
-  }, {
-    id: 'b-15',
-    studentId: '20812',
-    name: '변시현'
-  }, {
-    id: 'b-16',
-    studentId: '20905',
-    name: '심나연'
-  }];
-  const rawStudentsC = [{
-    id: 'c-01',
-    studentId: '20111',
-    name: '구본승'
-  }, {
-    id: 'c-02',
-    studentId: '20208',
-    name: '나윤서'
-  }, {
-    id: 'c-03',
-    studentId: '20222',
-    name: '도현준'
-  }, {
-    id: 'c-04',
-    studentId: '20305',
-    name: '마서영'
-  }, {
-    id: 'c-05',
-    studentId: '20319',
-    name: '박찬영'
-  }, {
-    id: 'c-06',
-    studentId: '20412',
-    name: '방지수'
-  }, {
-    id: 'c-07',
-    studentId: '20501',
-    name: '석진우'
-  }, {
-    id: 'c-08',
-    studentId: '20514',
-    name: '성유진'
-  }, {
-    id: 'c-09',
-    studentId: '20609',
-    name: '소민규'
-  }, {
-    id: 'c-10',
-    studentId: '20621',
-    name: '양하율'
-  }, {
-    id: 'c-11',
-    studentId: '20713',
-    name: '엄태훈'
-  }, {
-    id: 'c-12',
-    studentId: '20803',
-    name: '여채은'
-  }, {
-    id: 'c-13',
-    studentId: '20818',
-    name: '우정민'
-  }, {
-    id: 'c-14',
-    studentId: '20908',
-    name: '원소희'
-  }, {
-    id: 'c-15',
-    studentId: '20924',
-    name: '진성현'
-  }];
-  const createAttendanceMap = (students, sessions, absentConfig = {}, lateConfig = {}) => {
-    const map = {};
-    students.forEach(st => {
-      map[st.id] = {};
-      const absCount = absentConfig[st.id] || 0;
-      const lateCount = lateConfig[st.id] || 0;
-      sessions.forEach((sess, idx) => {
-        if (idx < absCount) {
-          map[st.id][sess] = 'absent';
-        } else if (idx < absCount + lateCount) {
-          map[st.id][sess] = 'late';
-        } else {
-          map[st.id][sess] = 'present';
-        }
-      });
-    });
-    return map;
-  };
-
-  // A반: 20408 윤재원(결석 15회 -> 교사 전용 미이수 위험), 20709 권태양(결석 12회 -> 주의)
-  const attendanceA = createAttendanceMap(rawStudentsA, sessionsA, {
-    'a-07': 15,
-    'a-13': 12,
-    'a-03': 2,
-    'a-11': 1
-  }, {
-    'a-01': 1,
-    'a-05': 2,
-    'a-09': 1
-  });
-  const attendanceB = createAttendanceMap(rawStudentsB, sessionsB, {
-    'b-08': 14,
-    'b-12': 11,
-    'b-02': 3
-  }, {
-    'b-04': 2,
-    'b-10': 1
-  });
-  const attendanceC = createAttendanceMap(rawStudentsC, sessionsC, {
-    'c-09': 15,
-    'c-03': 4,
-    'c-11': 1
-  }, {
-    'c-05': 2
-  });
-  const buildSeats = (students, rows, cols, unseatedCount = 2) => {
-    const seats = {};
-    const seatedList = students.slice(0, students.length - unseatedCount);
-    let idx = 0;
-    for (let r = 0; r < rows; r++) {
-      for (let c = 0; c < cols; c++) {
-        if (r === 1 && c === 2 || r === 3 && c === 4) continue;
-        if (idx < seatedList.length) {
-          seats[`${r}-${c}`] = seatedList[idx].id;
-          idx++;
-        }
-      }
-    }
-    return seats;
-  };
-  const sampleAudioUrl = createSampleAudioWavDataUrl();
-  const recordsA = {
-    'a-01': [{
-      id: 'rec-a1',
-      date: '2026-11-11',
-      sessionLabel: '11/11',
-      type: 'memo',
-      tags: ['#심화질문', '#자료분석'],
-      text: '삼투압 실험에서 식물 세포의 팽압과 흡수력 관계를 그래프로 도식화하며 핵심 개념을 정확히 질문함.'
-    }, {
-      id: 'rec-a2',
-      date: '2026-11-20',
-      sessionLabel: '11/20',
-      type: 'photo',
-      tags: ['#실험주도'],
-      text: '세포막의 선택적 투과성 탐구 활동지 우수 작성본 촬영',
-      mediaUrl: createSyncSampleReportSvg('20103 김민준', '세포막의 선택적 투과성 실험'),
-      mediaTitle: '20103_김민준_실험활동지.jpg',
-      mediaSizeKb: 118
-    }, {
-      id: 'rec-a3',
-      date: '2026-11-27',
-      sessionLabel: '11/27',
-      type: 'audio',
-      tags: ['#발표우수'],
-      text: '미토콘드리아 내막 크리스타 구조의 표면적 증대 효과 주제 발표 녹음',
-      mediaUrl: sampleAudioUrl,
-      mediaTitle: '주제발표_녹음_1127.wav',
-      durationSec: 3
-    }],
-    'a-02': [{
-      id: 'rec-a4',
-      date: '2026-11-18',
-      sessionLabel: '11/18',
-      type: 'memo',
-      tags: ['#모둠협업', '#발표우수'],
-      text: '모둠 실험 중 현미경 초점 조절에 어려움을 겪는 조원들을 돕고 실험 데이터 정리를 주도함.'
-    }],
-    'a-04': [{
-      id: 'rec-a5',
-      date: '2026-11-25',
-      sessionLabel: '11/25',
-      type: 'photo',
-      tags: ['#심화질문'],
-      text: '효소 활성과 온도·pH 변화 그래프 분석 보고서',
-      mediaUrl: createSyncSampleReportSvg('20219 박수아', '효소 활성과 최적 pH 탐구'),
-      mediaTitle: '20219_박수아_탐구보고서.jpg',
-      mediaSizeKb: 124
-    }],
-    'a-07': [{
-      id: 'rec-a6',
-      date: '2026-11-27',
-      sessionLabel: '11/27',
-      type: 'memo',
-      tags: ['#실험주도'],
-      text: '결석 누적으로 인한 보충 학습 안내 진행. 실험 실습 참여 의지는 양호하나 출석 관리 면담 진행함.'
-    }]
-  };
-
-  // 수행평가: null = 미응시(-), 0 = 0점 명확히 구분
-  const buildAssessments = (students, prefix) => {
-    const scores1 = {};
-    const scores2 = {};
-    const scores3 = {};
-    students.forEach((st, i) => {
-      if (i === 6) {
-        // 미응시(-) 사례
-        scores1[st.id] = null;
-        scores2[st.id] = null;
-      } else if (i === 12) {
-        // 0점 부여 사례 (미응시와 구분)
-        scores1[st.id] = 0;
-        scores2[st.id] = Math.max(10, 15 - i % 4);
-      } else {
-        scores1[st.id] = Math.max(13, 20 - i % 5);
-        scores2[st.id] = Math.max(10, 15 - i % 4);
-      }
-      scores3[st.id] = Math.max(7, 10 - i % 3);
-    });
-    return [{
-      id: `${prefix}-as1`,
-      title: '탐구보고서',
-      maxScore: 20,
-      isPublic: true,
-      scores: scores1
-    }, {
-      id: `${prefix}-as2`,
-      title: '주제발표',
-      maxScore: 15,
-      isPublic: true,
-      scores: scores2
-    }, {
-      id: `${prefix}-as3`,
-      title: '수업태도',
-      maxScore: 10,
-      isPublic: false,
-      scores: scores3
-    }];
-  };
-  const addDaysStr = days => {
-    const d = parseLocalDate(formatKstDate());
-    d.setDate(d.getDate() + days);
-    return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
-  };
-  const notices = [{
-    id: 'not-1',
-    classIds: ['class-a', 'class-b', 'class-c'],
-    category: '지필평가',
-    title: '2학기 기말고사 생명과학Ⅰ 시험 범위 및 서답형 유의사항',
-    content: '• 시험 범위: Ⅲ. 항상성과 몸의 조절 ~ Ⅳ. 유전 (교과서 p.98~168)\n• 문항 구성: 선택형 20문항(75점) + 서답형 4문항(25점)\n• 흥분 전도 속도 계산 및 가계도 분석 서답형은 풀이 근거가 누락되면 부분 점수가 인정되지 않습니다.',
-    targetDate: addDaysStr(11),
-    isPinned: true,
-    createdAt: addDaysStr(-2)
-  }, {
-    id: 'not-2',
-    classIds: ['class-a', 'class-b', 'class-c'],
-    category: '수행평가',
-    title: '[수행평가] 생명과학 심화 탐구보고서 보완 제출 안내',
-    content: '• 결시 및 미응시 학생은 보완 제출 기한 내 탐구 설계-실험 결과-오차 분석이 포함된 보고서를 제출하세요.\n• 채점 기준: 탐구 주제의 타당성(5점), 변인 통제 및 실험 수행(8점), 데이터 해석 및 결론 도출(7점)',
-    targetDate: addDaysStr(4),
-    isPinned: false,
-    createdAt: addDaysStr(-1)
-  }, {
-    id: 'not-3',
-    classIds: ['class-a'],
-    category: '수업안내',
-    title: '다음 주 수요일(3교시) 수업 장소 변경: 본관 2층 생명과학실',
-    content: '체세포 분열 관찰 현미경 실습으로 인해 일반 교실이 아닌 본관 2층 생명과학실로 바로 입실해 주세요. 실험복 지참 바랍니다.',
-    targetDate: addDaysStr(2),
-    isPinned: false,
-    createdAt: addDaysStr(0)
-  }];
   return {
     teacherPasswordHash: null,
     teacherSalt: null,
     sessionFormat: 'date',
     classes: [{
-      id: 'class-a',
-      name: '생명과학Ⅰ A반 (월1·수3)',
+      id: `class-${Date.now()}`,
+      name: '내 분반',
       totalSessions: 51,
       rows: 5,
       cols: 6,
       podiumTop: true,
-      students: rawStudentsA.map(s => ({
-        ...s,
-        pinHash: null,
-        pinChanged: false
-      })),
-      seats: buildSeats(rawStudentsA, 5, 6, 2),
-      sessions: sessionsA,
-      currentSession: sessionsA[sessionsA.length - 1],
-      attendance: attendanceA,
-      records: recordsA,
-      assessments: buildAssessments(rawStudentsA, 'a')
-    }, {
-      id: 'class-b',
-      name: '생명과학Ⅰ B반 (화2·목4)',
-      totalSessions: 51,
-      rows: 5,
-      cols: 6,
-      podiumTop: true,
-      students: rawStudentsB.map(s => ({
-        ...s,
-        pinHash: null,
-        pinChanged: false
-      })),
-      seats: buildSeats(rawStudentsB, 5, 6, 2),
-      sessions: sessionsB,
-      currentSession: sessionsB[sessionsB.length - 1],
-      attendance: attendanceB,
-      records: {
-        'b-01': [{
-          id: 'rec-b1',
-          date: '2026-11-26',
-          sessionLabel: '11/26',
-          type: 'memo',
-          tags: ['#발표우수', '#심화질문'],
-          text: '혈당량 조절 호르몬의 길항 작용을 인슐린과 글루카곤 분비 그래프로 명쾌하게 발표함.'
-        }]
-      },
-      assessments: buildAssessments(rawStudentsB, 'b')
-    }, {
-      id: 'class-c',
-      name: '생명과학Ⅰ C반 (화5·금1)',
-      totalSessions: 51,
-      rows: 4,
-      cols: 5,
-      podiumTop: true,
-      students: rawStudentsC.map(s => ({
-        ...s,
-        pinHash: null,
-        pinChanged: false
-      })),
-      seats: buildSeats(rawStudentsC, 4, 5, 2),
-      sessions: sessionsC,
-      currentSession: sessionsC[sessionsC.length - 1],
-      attendance: attendanceC,
+      students: [],
+      seats: {},
+      sessions: [],
+      currentSession: '',
+      attendance: {},
       records: {},
-      assessments: buildAssessments(rawStudentsC, 'c')
+      assessments: []
     }],
-    notices
+    notices: []
   };
 }
 
@@ -1459,7 +851,8 @@ export default function App() {
   const [seteukBusy, setSeteukBusy] = useState(false);
 
   // 전역 UI 모드: 'teacher' | 'student'
-  const [appMode, setAppMode] = useState('teacher');
+  // 학생 화면은 student.html(실제 서버 연동)로 분리됨. 이 앱은 교사 전용
+  const appMode = 'teacher';
 
   // 교사 모드 잠금 상태 (초기 진입 시 보안을 위해 잠금 상태로 시작)
   const [isTeacherUnlocked, setIsTeacherUnlocked] = useState(false);
@@ -1513,9 +906,6 @@ export default function App() {
   // 새 차시 추가 모달 & DB/백업 설정 모달
   const [showAddSessionModal, setShowAddSessionModal] = useState(false);
   const [showDbBackupModal, setShowDbBackupModal] = useState(false);
-
-  // 학생 모드 로그인 상태
-  const [studentAuth, setStudentAuth] = useState(null);
   const activeClass = useMemo(() => data.classes.find(c => c.id === activeClassId) || data.classes[0], [data.classes, activeClassId]);
   useEffect(() => {
     if (activeClass && activeClass.assessments.length > 0) {
@@ -1919,31 +1309,6 @@ export default function App() {
     }
   };
 
-  // 모드 전환: 학생 모드로 가면 교사 화면을 잠그고, 교사 모드로 오면 학생 로그인을 해제
-  const switchAppMode = mode => {
-    if (mode === appMode) return;
-    if (mode === 'student') {
-      setIsTeacherUnlocked(false);
-      setLockPasswordInput('');
-      setLockError('');
-      setRecordModalStudentId(null);
-      setScoringStudentId(null);
-      setShowDbBackupModal(false);
-      setShowBulkRosterModal(false);
-      setShowAddClassModal(false);
-      setShowAddAssessmentModal(false);
-      setShowEditAssessmentModal(false);
-      setShowAddSessionModal(false);
-      setShowReportSettings(false);
-      setSeteukResult(null);
-      setShowClassSettings(false);
-      setConfirmModal(null);
-    } else {
-      setStudentAuth(null);
-    }
-    setAppMode(mode);
-  };
-
   // 교사 화면 즉시 잠금
   const handleLockTeacherScreen = () => {
     setIsTeacherUnlocked(false);
@@ -2202,21 +1567,15 @@ export default function App() {
     className: "hidden md:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600"
   }, "\uACE0\uAD50\uD559\uC810\uC81C \uC774\uB3D9\uC218\uC5C5 \uD3EC\uD138")), /*#__PURE__*/React.createElement("p", {
     className: "text-[11px] text-slate-500 hidden sm:block truncate"
-  }, "\uC88C\uC11D\uD45C \uCD9C\uACB0\xB7\uC774\uC218\uC728 \xB7 \uC138\uD2B9 \uBA40\uD2F0\uBBF8\uB514\uC5B4 \uAE30\uB85D \xB7 \uC218\uD589\uD3C9\uAC00 \xB7 \uD559\uC0DD \uACF5\uC9C0 \uD3EC\uD138"))), /*#__PURE__*/React.createElement("div", {
-    className: "flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200 shrink-0"
-  }, /*#__PURE__*/React.createElement("button", {
-    type: "button",
-    onClick: () => switchAppMode('teacher'),
-    className: `flex items-center gap-1.5 px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer ${appMode === 'teacher' ? 'bg-indigo-600 text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'}`
-  }, /*#__PURE__*/React.createElement(LayoutGrid, {
-    className: "w-4 h-4"
-  }), /*#__PURE__*/React.createElement("span", null, "\uAD50\uC0AC \uBAA8\uB4DC (\uAD00\uB9AC\xB7\uAE30\uB85D)")), /*#__PURE__*/React.createElement("button", {
-    type: "button",
-    onClick: () => switchAppMode('student'),
-    className: `flex items-center gap-1.5 px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer ${appMode === 'student' ? 'bg-teal-600 text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'}`
+  }, "\uC88C\uC11D\uD45C \uCD9C\uACB0\xB7\uC774\uC218\uC728 \xB7 \uC138\uD2B9 \uBA40\uD2F0\uBBF8\uB514\uC5B4 \uAE30\uB85D \xB7 \uC218\uD589\uD3C9\uAC00 \xB7 \uD559\uC0DD \uACF5\uC9C0 \uD3EC\uD138"))), /*#__PURE__*/React.createElement("a", {
+    href: "student.html",
+    target: "_blank",
+    rel: "noopener",
+    title: "\uD559\uC0DD\uB4E4\uC774 \uC4F0\uB294 \uC2E4\uC81C \uD654\uBA74(\uB85C\uADF8\uC778\xB7\uCD9C\uACB0\xB7\uC810\uC218\xB7\uACF5\uC9C0\xB7\uBCF4\uACE0\uC11C \uC81C\uCD9C)\uC744 \uC0C8 \uD0ED\uC73C\uB85C \uC5FD\uB2C8\uB2E4",
+    className: "flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-teal-50 text-teal-700 border border-teal-200 hover:bg-teal-100 shrink-0"
   }, /*#__PURE__*/React.createElement(BookOpen, {
     className: "w-4 h-4"
-  }), /*#__PURE__*/React.createElement("span", null, "\uD559\uC0DD \uBAA8\uB4DC (\uACF5\uC9C0\xB7\uC870\uD68C)"))), /*#__PURE__*/React.createElement("div", {
+  }), /*#__PURE__*/React.createElement("span", null, "\uD559\uC0DD \uD654\uBA74 \uC5F4\uAE30 \u2197")), /*#__PURE__*/React.createElement("div", {
     className: "flex items-center gap-1.5 shrink-0"
   }, appMode === 'teacher' && isTeacherUnlocked && /*#__PURE__*/React.createElement(React.Fragment, null, serverConnected && /*#__PURE__*/React.createElement("button", {
     type: "button",
@@ -2949,46 +2308,7 @@ export default function App() {
       }));
       showToast('공지사항이 삭제되었습니다.');
     }
-  })) :
-  /*#__PURE__*/
-  /* =====================================================================
-      [2. 학생 모드] - 핀 로그인 및 악용 방지형 출결·점수·공지 조회
-     ===================================================================== */
-  React.createElement(StudentModePortal, {
-    classes: data.classes,
-    notices: data.notices,
-    studentAuth: studentAuth,
-    onLogin: auth => setStudentAuth(auth),
-    onLogout: () => setStudentAuth(null),
-    onUpdateStudentPin: async (classId, studentId, newPin) => {
-      try {
-        const pinHash = await hashStudentPin(studentId, newPin);
-        setData(prev => ({
-          ...prev,
-          classes: prev.classes.map(cls => cls.id === classId ? {
-            ...cls,
-            students: cls.students.map(st => {
-              if (st.id !== studentId) return st;
-              const {
-                pin,
-                ...rest
-              } = st;
-              return {
-                ...rest,
-                pinHash,
-                pinChanged: true
-              };
-            })
-          } : cls)
-        }));
-        showToast('개인 4자리 PIN 번호가 안전하게 설정되었습니다.');
-        return true;
-      } catch (err) {
-        showToast(err.message || 'PIN 저장 중 오류가 발생했습니다.', 'error');
-        return false;
-      }
-    }
-  }), /*#__PURE__*/React.createElement("footer", {
+  })) : null, /*#__PURE__*/React.createElement("footer", {
     className: "py-4 text-center text-[11px] text-slate-400 select-none"
   }, "by. \uC2DC\uD604\uC324"), recordModalStudentId && activeClass && /*#__PURE__*/React.createElement(StudentRecordModal, {
     cls: activeClass,
@@ -3423,7 +2743,6 @@ export default function App() {
             }))
           }));
           mediaClearAll().catch(() => {});
-          setStudentAuth(null);
           setRecordModalStudentId(null);
           setScoringStudentId(null);
           setConfirmModal(null);
@@ -4002,14 +3321,6 @@ function StudentRecordModal({
     reader.readAsDataURL(file);
   };
 
-  // 샘플 보고서 사진 생성 후 실제 압축 파이프라인 통과
-  const handleAttachSamplePhoto = async () => {
-    const compressed = await createCompressedSampleReport(`${student.studentId} ${student.name}`, '항상성 유지와 호르몬 피드백 탐구');
-    setPhotoTitle(`${student.studentId}_${student.name}_탐구보고서.jpg`);
-    setPhotoPreview(compressed.dataUrl);
-    setPhotoSizeKb(compressed.sizeKb);
-  };
-
   // 음성 녹음 시작
   const startVoiceRecording = async () => {
     setAudioError('');
@@ -4044,7 +3355,7 @@ function StudentRecordModal({
         setRecordSeconds(s => s + 1);
       }, 1000);
     } catch {
-      setAudioError('마이크 권한이 없거나 장치를 찾을 수 없습니다. 아래 [샘플 발표 녹음 생성] 버튼으로 기능을 바로 테스트할 수 있습니다.');
+      setAudioError('마이크 권한이 없거나 장치를 찾을 수 없습니다. 브라우저 주소창 옆 권한 설정에서 마이크를 허용해 주세요.');
     }
   };
   const stopVoiceRecording = () => {
@@ -4053,11 +3364,6 @@ function StudentRecordModal({
     }
     if (timerRef.current) clearInterval(timerRef.current);
     setIsRecording(false);
-  };
-  const handleAttachSampleAudio = () => {
-    setAudioError('');
-    setRecordSeconds(3);
-    setAudioDataUrl(createSampleAudioWavDataUrl());
   };
   const handleSaveNewRecord = async () => {
     if (saving) return;
@@ -4206,11 +3512,7 @@ function StudentRecordModal({
     capture: "environment",
     onChange: handleImageUpload,
     className: "hidden"
-  })), /*#__PURE__*/React.createElement("button", {
-    type: "button",
-    onClick: handleAttachSamplePhoto,
-    className: "px-2.5 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 text-xs font-bold cursor-pointer"
-  }, "\uC0D8\uD50C \uBCF4\uACE0\uC11C \uC0AC\uC9C4 \uCCA8\uBD80")), photoPreview && /*#__PURE__*/React.createElement("div", {
+  }))), photoPreview && /*#__PURE__*/React.createElement("div", {
     className: "space-y-1.5"
   }, /*#__PURE__*/React.createElement("div", {
     className: "relative rounded-lg overflow-hidden border border-slate-300 bg-white"
@@ -4256,11 +3558,7 @@ function StudentRecordModal({
     className: "flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-800 text-white text-xs font-bold cursor-pointer"
   }, /*#__PURE__*/React.createElement(Square, {
     className: "w-3.5 h-3.5"
-  }), /*#__PURE__*/React.createElement("span", null, "\uB179\uC74C \uC911\uC9C0")), /*#__PURE__*/React.createElement("button", {
-    type: "button",
-    onClick: handleAttachSampleAudio,
-    className: "px-2.5 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 text-xs font-bold cursor-pointer"
-  }, "\uC0D8\uD50C \uBC1C\uD45C \uB179\uC74C \uC0DD\uC131")), audioError && /*#__PURE__*/React.createElement("p", {
+  }), /*#__PURE__*/React.createElement("span", null, "\uB179\uC74C \uC911\uC9C0"))), audioError && /*#__PURE__*/React.createElement("p", {
     className: "text-[11px] text-amber-700 bg-amber-50 p-2 rounded-lg border border-amber-200 leading-snug"
   }, audioError), audioDataUrl && /*#__PURE__*/React.createElement("div", {
     className: "space-y-1"
@@ -4596,11 +3894,11 @@ function AddClassModal({
   onClose,
   onCreate
 }) {
-  const [name, setName] = useState('생명과학Ⅰ D반 (수2·금4)');
+  const [name, setName] = useState('');
   const [totalSessions, setTotalSessions] = useState(51);
   const [rows, setRows] = useState(4);
   const [cols, setCols] = useState(5);
-  const [rosterText, setRosterText] = useState('20104 김도윤\n20118 이지우\n20209 박서준\n20220 최하린\n20311 정예준\n20403 강지안\n20515 윤시원\n20608 한유진\n20714 송민재\n20802 오서아');
+  const [rosterText, setRosterText] = useState('');
   const handleSubmit = e => {
     e.preventDefault();
     if (!name.trim()) return;
@@ -4674,6 +3972,7 @@ function AddClassModal({
     required: true,
     value: name,
     onChange: e => setName(e.target.value),
+    placeholder: "\uC608: \uACBD\uC81C 2-3 (\uC6D41\xB7\uC2183)",
     className: "w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
   })), /*#__PURE__*/React.createElement("div", {
     className: "grid grid-cols-3 gap-2"
@@ -4710,6 +4009,7 @@ function AddClassModal({
     rows: 4,
     value: rosterText,
     onChange: e => setRosterText(e.target.value),
+    placeholder: '한 줄에 한 명씩 학번과 이름 (비워 두고 나중에 넣어도 됩니다)\n예: 20104 김도윤\n20118 이지우',
     className: "w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono"
   })), /*#__PURE__*/React.createElement("div", {
     className: "flex justify-end gap-2"
@@ -5063,7 +4363,7 @@ function ClassSettingsModal({
     className: "pt-2 border-t border-slate-100 space-y-2"
   }, /*#__PURE__*/React.createElement("h5", {
     className: "text-xs font-extrabold text-slate-800"
-  }, "\uBA85\uB82C \uD1B5\uC9F8\uB85C \uBC14\uAFB8\uAE30 (\uC0D8\uD50C \uBD84\uBC18\uC744 \uB0B4 \uC218\uC5C5\uC73C\uB85C \uBC14\uAFC0 \uB54C)"), /*#__PURE__*/React.createElement("p", {
+  }, "\uBA85\uB82C \uD1B5\uC9F8\uB85C \uBC14\uAFB8\uAE30 (\uC0C8 \uD559\uAE30\xB7\uC0C8 \uBA85\uB2E8\uC73C\uB85C \uBC14\uAFC0 \uB54C)"), /*#__PURE__*/React.createElement("p", {
     className: "text-[11px] text-slate-500"
   }, "\uB098\uC774\uC2A4 \uBA85\uB82C\uD45C\uC5D0\uC11C \uD559\uBC88\uACFC \uC774\uB984\uC744 \uD55C \uC904\uC5D0 \uD55C \uBA85\uC529 \uBD99\uC5EC \uB123\uC73C\uC138\uC694. \uC9C0\uAE08 \uD559\uC0DD\uACFC \uADF8 \uCD9C\uACB0\xB7\uC810\uC218\xB7\uAE30\uB85D\uC740 \uBAA8\uB450 \uC9C0\uC6CC\uC9D1\uB2C8\uB2E4. \uD559\uC0DD\uB9CC \uBA87 \uBA85 \uCD94\uAC00\uD558\uB824\uBA74 \uC790\uB9AC \uBC30\uCE58 \uD0ED\uC758 [\uBA85\uB82C\uD45C \uC77C\uAD04 \uB4F1\uB85D]\uC744 \uC4F0\uC138\uC694."), /*#__PURE__*/React.createElement("textarea", {
     rows: 4,
@@ -5096,7 +4396,7 @@ function ClassSettingsModal({
     className: "font-extrabold text-sm text-rose-900"
   }, "3. \uBD84\uBC18 \uC0AD\uC81C"), /*#__PURE__*/React.createElement("p", {
     className: "text-xs text-slate-600"
-  }, "\uC774 \uBD84\uBC18\uACFC \uD559\uC0DD \uAE30\uB85D \uC804\uCCB4\uB97C \uC9C0\uC6C1\uB2C8\uB2E4. \uC0D8\uD50C \uBD84\uBC18\uC744 \uC815\uB9AC\uD560 \uB54C \uC4F0\uC138\uC694."), /*#__PURE__*/React.createElement("button", {
+  }, "\uC774 \uBD84\uBC18\uACFC \uD559\uC0DD \uAE30\uB85D \uC804\uCCB4\uB97C \uC9C0\uC6C1\uB2C8\uB2E4. \uB354 \uC774\uC0C1 \uAC00\uB974\uCE58\uC9C0 \uC54A\uB294 \uBD84\uBC18\uC744 \uC815\uB9AC\uD560 \uB54C \uC4F0\uC138\uC694."), /*#__PURE__*/React.createElement("button", {
     type: "button",
     disabled: classCount <= 1,
     onClick: onDeleteClass,
@@ -5577,399 +4877,4 @@ function SecurityBackupModal({
   }, /*#__PURE__*/React.createElement(RotateCcw, {
     className: "w-4 h-4"
   }), /*#__PURE__*/React.createElement("span", null, "\uD559\uAE30\uB9D0 \uD559\uC0DD \uB370\uC774\uD130 \uCD08\uAE30\uD654"))))));
-}
-
-/**
- * ============================================================================
- * 서브 컴포넌트 10: [2. 학생 모드] PIN 로그인 및 악용 방지형 개인 조회 대시보드
- * ============================================================================
- */
-function StudentModePortal({
-  classes,
-  notices,
-  studentAuth,
-  onLogin,
-  onLogout,
-  onUpdateStudentPin
-}) {
-  const [selectedClassId, setSelectedClassId] = useState(classes[0]?.id || 'class-a');
-  const [studentIdInput, setStudentIdInput] = useState('');
-  const [pinInput, setPinInput] = useState('');
-  const [loginError, setLoginError] = useState('');
-  const [showPinChangeBox, setShowPinChangeBox] = useState(false);
-  const [newPin, setNewPin] = useState('');
-  const [newPinError, setNewPinError] = useState('');
-  const [showAllSessions, setShowAllSessions] = useState(false);
-  const loginClass = useMemo(() => classes.find(c => c.id === selectedClassId) || classes[0], [classes, selectedClassId]);
-  const loggedInClass = useMemo(() => studentAuth ? classes.find(c => c.id === studentAuth.classId) : null, [classes, studentAuth]);
-  const loggedInStudent = useMemo(() => loggedInClass ? loggedInClass.students.find(s => s.id === studentAuth.studentId) : null, [loggedInClass, studentAuth]);
-  useEffect(() => {
-    if (loggedInStudent && !loggedInStudent.pinHash && (loggedInStudent.pin === undefined || loggedInStudent.pin === '0000')) {
-      setShowPinChangeBox(true);
-    } else {
-      setShowPinChangeBox(false);
-    }
-  }, [loggedInStudent]);
-
-  // 로그인 실패 제한: 5회 틀리면 1분 동안 로그인 차단 (이 기기 기준)
-  const [loginGuard, setLoginGuard] = useState(() => {
-    try {
-      return JSON.parse(localStorage.getItem(LOGIN_GUARD_KEY)) || {
-        fails: 0,
-        until: 0
-      };
-    } catch {
-      return {
-        fails: 0,
-        until: 0
-      };
-    }
-  });
-  const [nowTs, setNowTs] = useState(() => Date.now());
-  const [loginBusy, setLoginBusy] = useState(false);
-  const lockRemainingSec = Math.max(0, Math.ceil((loginGuard.until - nowTs) / 1000));
-  useEffect(() => {
-    if (loginGuard.until <= Date.now()) return undefined;
-    const t = setInterval(() => setNowTs(Date.now()), 1000);
-    return () => clearInterval(t);
-  }, [loginGuard.until]);
-  const saveLoginGuard = next => {
-    setLoginGuard(next);
-    try {
-      localStorage.setItem(LOGIN_GUARD_KEY, JSON.stringify(next));
-    } catch {
-      // 저장 실패 시 화면 상태로만 제한
-    }
-  };
-  const recordLoginFailure = message => {
-    const fails = (loginGuard.fails || 0) + 1;
-    if (fails >= LOGIN_MAX_FAILS) {
-      saveLoginGuard({
-        fails: 0,
-        until: Date.now() + LOGIN_LOCK_MS
-      });
-      setNowTs(Date.now());
-      setLoginError(`${LOGIN_MAX_FAILS}회 연속으로 틀려 1분 동안 로그인할 수 없습니다.`);
-    } else {
-      saveLoginGuard({
-        fails,
-        until: 0
-      });
-      setLoginError(`${message} (남은 시도 ${LOGIN_MAX_FAILS - fails}회)`);
-    }
-  };
-  const handleLoginSubmit = async e => {
-    e.preventDefault();
-    setLoginError('');
-    if (!loginClass || loginBusy) return;
-    if (loginGuard.until > Date.now()) {
-      setNowTs(Date.now());
-      setLoginError('잠시 후 다시 시도해 주세요.');
-      return;
-    }
-    const target = loginClass.students.find(s => s.studentId === studentIdInput.trim());
-    if (!target) {
-      recordLoginFailure('학번 또는 PIN 번호가 일치하지 않습니다.');
-      return;
-    }
-    setLoginBusy(true);
-    try {
-      const ok = await verifyStudentPin(target, pinInput.trim());
-      if (!ok) {
-        recordLoginFailure('학번 또는 PIN 번호가 일치하지 않습니다.');
-        return;
-      }
-      saveLoginGuard({
-        fails: 0,
-        until: 0
-      });
-      onLogin({
-        classId: loginClass.id,
-        studentId: target.id
-      });
-      setPinInput('');
-    } catch (err) {
-      setLoginError(err.message || '로그인 확인 중 오류가 발생했습니다.');
-    } finally {
-      setLoginBusy(false);
-    }
-  };
-  if (!loggedInClass || !loggedInStudent) {
-    return /*#__PURE__*/React.createElement("main", {
-      className: "flex-1 max-w-md w-full mx-auto px-4 py-8 sm:py-12 flex flex-col justify-center"
-    }, /*#__PURE__*/React.createElement("div", {
-      className: "bg-white rounded-3xl border border-slate-200 shadow-sm p-6 sm:p-8 space-y-6"
-    }, /*#__PURE__*/React.createElement("div", {
-      className: "text-center space-y-1.5"
-    }, /*#__PURE__*/React.createElement("div", {
-      className: "w-12 h-12 rounded-2xl bg-teal-50 text-teal-600 flex items-center justify-center mx-auto mb-2"
-    }, /*#__PURE__*/React.createElement(Lock, {
-      className: "w-6 h-6"
-    })), /*#__PURE__*/React.createElement("h2", {
-      className: "text-xl font-extrabold text-slate-900"
-    }, "\uD559\uC0DD \uC218\uC5C5 \uD3EC\uD138 \uB85C\uADF8\uC778"), /*#__PURE__*/React.createElement("p", {
-      className: "text-xs text-slate-500"
-    }, "\uC218\uAC15 \uBD84\uBC18\uACFC \uD559\uBC88, \uAC1C\uC778 4\uC790\uB9AC PIN\uC73C\uB85C \uCD9C\uACB0\xB7\uC218\uD589\uC810\uC218\xB7\uACF5\uC9C0\uB97C \uD655\uC778\uD558\uC138\uC694.")), /*#__PURE__*/React.createElement("form", {
-      onSubmit: handleLoginSubmit,
-      className: "space-y-4"
-    }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("label", {
-      className: "block text-xs font-bold text-slate-700 mb-1"
-    }, "1. \uC218\uAC15 \uBD84\uBC18 \uC120\uD0DD"), /*#__PURE__*/React.createElement("select", {
-      value: selectedClassId,
-      onChange: e => {
-        setSelectedClassId(e.target.value);
-        setLoginError('');
-      },
-      className: "w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold bg-slate-50 focus:outline-none focus:ring-2 focus:ring-teal-500"
-    }, classes.map(c => /*#__PURE__*/React.createElement("option", {
-      key: c.id,
-      value: c.id
-    }, c.name)))), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("label", {
-      className: "block text-xs font-bold text-slate-700 mb-1"
-    }, "2. \uD559\uBC88 \uC785\uB825"), /*#__PURE__*/React.createElement("input", {
-      type: "text",
-      required: true,
-      maxLength: 5,
-      value: studentIdInput,
-      onChange: e => setStudentIdInput(e.target.value),
-      placeholder: "\uC608: 20103",
-      className: "w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-teal-500"
-    })), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("label", {
-      className: "block text-xs font-bold text-slate-700 mb-1"
-    }, "3. 4\uC790\uB9AC \uAC1C\uC778 PIN \uBC88\uD638 (\uCD08\uAE30\uAC12: 0000)"), /*#__PURE__*/React.createElement("input", {
-      type: "password",
-      inputMode: "numeric",
-      required: true,
-      maxLength: 4,
-      value: pinInput,
-      onChange: e => setPinInput(e.target.value.replace(/\D/g, '').slice(0, 4)),
-      placeholder: "\u2022\u2022\u2022\u2022",
-      className: "w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-center text-lg font-extrabold tracking-[0.5em] focus:outline-none focus:ring-2 focus:ring-teal-500"
-    })), loginError && /*#__PURE__*/React.createElement("div", {
-      className: "p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-bold text-rose-700 flex items-center gap-2"
-    }, /*#__PURE__*/React.createElement(AlertTriangle, {
-      className: "w-4 h-4 shrink-0"
-    }), /*#__PURE__*/React.createElement("span", null, loginError)), /*#__PURE__*/React.createElement("button", {
-      type: "submit",
-      disabled: loginBusy || lockRemainingSec > 0,
-      className: "w-full py-3 rounded-xl bg-teal-600 text-white font-extrabold text-sm hover:bg-teal-700 transition-colors shadow-2xs cursor-pointer disabled:opacity-60"
-    }, lockRemainingSec > 0 ? `${lockRemainingSec}초 후 다시 시도할 수 있습니다` : loginBusy ? '확인 중...' : '내 수업 현황 조회하기'))));
-  }
-
-  // 로그인 후 학생 화면 (잔여 결석 여유 횟수를 절대 노출하지 않고 출석률·누적 현황·원칙만 안내)
-  const stats = getStudentAttendanceStats(loggedInClass, loggedInStudent.id);
-  const publicAssessments = loggedInClass.assessments.filter(a => a.isPublic);
-  const hiddenAssessmentCount = loggedInClass.assessments.length - publicAssessments.length;
-  const myNotices = notices.filter(n => n.classIds.includes(loggedInClass.id)).sort((a, b) => Number(b.isPinned) - Number(a.isPinned));
-  const handlePinUpdateSubmit = async e => {
-    e.preventDefault();
-    if (!/^\d{4}$/.test(newPin)) {
-      setNewPinError('숫자 4자리를 정확히 입력해 주세요.');
-      return;
-    }
-    if (newPin === '0000') {
-      setNewPinError('초기값(0000)이 아닌 다른 번호로 정해 주세요.');
-      return;
-    }
-    const ok = await onUpdateStudentPin(loggedInClass.id, loggedInStudent.id, newPin);
-    if (!ok) return;
-    setNewPin('');
-    setNewPinError('');
-    setShowPinChangeBox(false);
-  };
-  return /*#__PURE__*/React.createElement("main", {
-    className: "flex-1 max-w-4xl w-full mx-auto px-3 sm:px-6 py-5 sm:py-7 space-y-5"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-2xs flex flex-wrap items-center justify-between gap-3"
-  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("span", {
-    className: "inline-block px-2.5 py-0.5 rounded-md bg-teal-50 text-teal-700 text-xs font-extrabold mb-1"
-  }, loggedInClass.name), /*#__PURE__*/React.createElement("h2", {
-    className: "text-lg sm:text-xl font-extrabold text-slate-900"
-  }, loggedInStudent.studentId, " ", loggedInStudent.name, " \uD559\uC0DD\uC758 \uC218\uC5C5 \uD3EC\uD138")), /*#__PURE__*/React.createElement("div", {
-    className: "flex items-center gap-2"
-  }, /*#__PURE__*/React.createElement("button", {
-    type: "button",
-    onClick: () => setShowPinChangeBox(v => !v),
-    className: "flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer"
-  }, /*#__PURE__*/React.createElement(KeyRound, {
-    className: "w-3.5 h-3.5 text-teal-600"
-  }), /*#__PURE__*/React.createElement("span", null, "PIN \uBCC0\uACBD")), /*#__PURE__*/React.createElement("button", {
-    type: "button",
-    onClick: onLogout,
-    className: "px-3 py-2 rounded-xl text-xs font-bold text-slate-500 hover:text-rose-600 hover:bg-rose-50 border border-slate-200 cursor-pointer"
-  }, "\uB85C\uADF8\uC544\uC6C3"))), showPinChangeBox && /*#__PURE__*/React.createElement("form", {
-    onSubmit: handlePinUpdateSubmit,
-    className: "bg-amber-50 border border-amber-300 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "space-y-0.5"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "flex items-center gap-1.5 font-extrabold text-sm text-amber-900"
-  }, /*#__PURE__*/React.createElement(KeyRound, {
-    className: "w-4 h-4 text-amber-600"
-  }), /*#__PURE__*/React.createElement("span", null, "\uBCF8\uC778\uB9CC \uC54C \uC218 \uC788\uB294 4\uC790\uB9AC PIN \uBC88\uD638\uB85C \uBCC0\uACBD\uD574 \uC8FC\uC138\uC694")), /*#__PURE__*/React.createElement("p", {
-    className: "text-xs text-amber-800"
-  }, "\uD604\uC7AC \uCD08\uAE30 \uBE44\uBC00\uBC88\uD638(0000) \uC0C1\uD0DC\uC785\uB2C8\uB2E4. \uBD84\uC2E4 \uC2DC \uAD50\uACFC \uC120\uC0DD\uB2D8\uAED8 \uCD08\uAE30\uD654\uB97C \uC694\uCCAD\uD560 \uC218 \uC788\uC2B5\uB2C8\uB2E4."), newPinError && /*#__PURE__*/React.createElement("p", {
-    className: "text-xs font-bold text-rose-600"
-  }, newPinError)), /*#__PURE__*/React.createElement("div", {
-    className: "flex items-center gap-2 shrink-0"
-  }, /*#__PURE__*/React.createElement("input", {
-    type: "password",
-    inputMode: "numeric",
-    maxLength: 4,
-    value: newPin,
-    onChange: e => setNewPin(e.target.value.replace(/\D/g, '').slice(0, 4)),
-    placeholder: "\uC0C8 4\uC790\uB9AC",
-    className: "w-28 px-3 py-2 rounded-xl border border-amber-400 bg-white text-center font-extrabold tracking-widest text-sm"
-  }), /*#__PURE__*/React.createElement("button", {
-    type: "submit",
-    className: "px-3.5 py-2 rounded-xl bg-amber-600 text-white text-xs font-extrabold hover:bg-amber-700 cursor-pointer"
-  }, "\uBCC0\uACBD \uC800\uC7A5"), /*#__PURE__*/React.createElement("button", {
-    type: "button",
-    onClick: () => setShowPinChangeBox(false),
-    className: "px-2.5 py-2 rounded-xl text-xs font-bold text-amber-800 hover:bg-amber-100 cursor-pointer"
-  }, "\uB2EB\uAE30"))), /*#__PURE__*/React.createElement("section", {
-    className: "bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-4"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "flex items-center justify-between"
-  }, /*#__PURE__*/React.createElement("h3", {
-    className: "font-extrabold text-base text-slate-900 flex items-center gap-2"
-  }, /*#__PURE__*/React.createElement(UserCheck, {
-    className: "w-5 h-5 text-teal-600"
-  }), /*#__PURE__*/React.createElement("span", null, "\uB0B4 \uC218\uC5C5 \uCD9C\uACB0 \uD604\uD669")), /*#__PURE__*/React.createElement("span", {
-    className: "text-xs text-slate-500"
-  }, "\uB204\uC801 \uC9C4\uD589 ", stats.recordedTotal, "\uCC28\uC2DC \uAE30\uC900")), /*#__PURE__*/React.createElement("div", {
-    className: "grid grid-cols-1 md:grid-cols-2 gap-4"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "p-4 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col justify-between space-y-3"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "flex items-center justify-between"
-  }, /*#__PURE__*/React.createElement("span", {
-    className: "text-xs font-bold text-slate-600"
-  }, "\uD604\uC7AC \uCD9C\uC11D\uB960"), /*#__PURE__*/React.createElement("span", {
-    className: "text-2xl font-extrabold text-teal-700 tabular-nums"
-  }, stats.attendanceRate, "%")), /*#__PURE__*/React.createElement("div", {
-    className: "w-full h-3 bg-slate-200 rounded-full overflow-hidden"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "h-full bg-teal-500 rounded-full transition-all",
-    style: {
-      width: `${Math.min(100, stats.attendanceRate)}%`
-    }
-  })), /*#__PURE__*/React.createElement("div", {
-    className: "flex items-center justify-between text-xs font-bold pt-1"
-  }, /*#__PURE__*/React.createElement("span", {
-    className: "text-emerald-700"
-  }, "\uCD9C\uC11D ", stats.present, "\uD68C"), /*#__PURE__*/React.createElement("span", {
-    className: "text-amber-600"
-  }, "\uC9C0\uAC01 ", stats.late, "\uD68C"), /*#__PURE__*/React.createElement("span", {
-    className: "text-rose-600"
-  }, "\uACB0\uC11D ", stats.absent, "\uD68C"))), /*#__PURE__*/React.createElement("div", {
-    className: "p-4 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col justify-between space-y-3"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "flex items-start gap-2 text-xs text-slate-700 leading-relaxed"
-  }, /*#__PURE__*/React.createElement(Info, {
-    className: "w-4 h-4 text-teal-600 shrink-0 mt-0.5"
-  }), /*#__PURE__*/React.createElement("p", {
-    className: "font-semibold"
-  }, "\uACE0\uAD50\uD559\uC810\uC81C \uADDC\uC815\uC5D0 \uB530\uB77C \uACFC\uBAA9\uBCC4 \uCD1D \uC218\uC5C5 \uC2DC\uC218\uC758 2/3 \uC774\uC0C1 \uCD9C\uC11D\uD574\uC57C \uD559\uC810 \uC774\uC218\uAC00 \uC778\uC815\uB429\uB2C8\uB2E4.")), stats.riskLevel === 'warning' || stats.riskLevel === 'danger' ? /*#__PURE__*/React.createElement("div", {
-    className: "p-3 rounded-xl bg-amber-50 border border-amber-300 text-xs font-extrabold text-amber-900 flex items-center gap-2"
-  }, /*#__PURE__*/React.createElement(AlertTriangle, {
-    className: "w-4 h-4 text-amber-600 shrink-0"
-  }), /*#__PURE__*/React.createElement("span", null, "\uCD9C\uC11D\uB960 \uAD00\uB9AC\uAC00 \uD544\uC694\uD569\uB2C8\uB2E4. \uAD50\uACFC \uC120\uC0DD\uB2D8\uAED8 \uBB38\uC758\uD558\uC138\uC694.")) : /*#__PURE__*/React.createElement("div", {
-    className: "p-3 rounded-xl bg-emerald-50/80 border border-emerald-200 text-xs font-bold text-emerald-800 flex items-center gap-2"
-  }, /*#__PURE__*/React.createElement(CheckCircle2, {
-    className: "w-4 h-4 text-emerald-600 shrink-0"
-  }), /*#__PURE__*/React.createElement("span", null, "\uC131\uC2E4\uD558\uAC8C \uC218\uC5C5\uC5D0 \uCD9C\uC11D\uD558\uACE0 \uC788\uC2B5\uB2C8\uB2E4.")))), /*#__PURE__*/React.createElement("div", {
-    className: "pt-1"
-  }, /*#__PURE__*/React.createElement("button", {
-    type: "button",
-    onClick: () => setShowAllSessions(v => !v),
-    className: "text-xs font-bold text-teal-700 hover:underline flex items-center gap-1 cursor-pointer"
-  }, /*#__PURE__*/React.createElement("span", null, showAllSessions ? '차시별 출결 내역 접기' : `날짜별 출결 내역 확인 (${loggedInClass.sessions.length}차시)`), /*#__PURE__*/React.createElement(ChevronRight, {
-    className: `w-4 h-4 transition-transform ${showAllSessions ? 'rotate-90' : ''}`
-  })), showAllSessions && /*#__PURE__*/React.createElement("div", {
-    className: "mt-3 grid grid-cols-2 sm:grid-cols-4 gap-2 max-h-56 overflow-y-auto p-1"
-  }, [...loggedInClass.sessions].reverse().map(sess => {
-    const stStatus = loggedInClass.attendance[loggedInStudent.id]?.[sess] || 'present';
-    return /*#__PURE__*/React.createElement("div", {
-      key: sess,
-      className: "flex items-center justify-between px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs"
-    }, /*#__PURE__*/React.createElement("span", {
-      className: "font-semibold text-slate-700"
-    }, sess), /*#__PURE__*/React.createElement("span", {
-      className: `px-1.5 py-0.5 rounded font-extrabold text-[11px] ${stStatus === 'present' ? 'bg-emerald-100 text-emerald-700' : stStatus === 'absent' ? 'bg-rose-600 text-white' : 'bg-amber-500 text-white'}`
-    }, stStatus === 'present' ? '출석' : stStatus === 'absent' ? '결석' : '지각'));
-  })))), /*#__PURE__*/React.createElement("section", {
-    className: "bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-4"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "flex flex-wrap items-center justify-between gap-2"
-  }, /*#__PURE__*/React.createElement("h3", {
-    className: "font-extrabold text-base text-slate-900 flex items-center gap-2"
-  }, /*#__PURE__*/React.createElement(Award, {
-    className: "w-5 h-5 text-teal-600"
-  }), /*#__PURE__*/React.createElement("span", null, "\uB0B4 \uC218\uD589\uD3C9\uAC00 \uC810\uC218 \uD655\uC778")), hiddenAssessmentCount > 0 && /*#__PURE__*/React.createElement("span", {
-    className: "text-[11px] text-slate-500 bg-slate-100 px-2.5 py-1 rounded-lg"
-  }, "\uCC44\uC810 \uC911\uC778 \uD3C9\uAC00 ", hiddenAssessmentCount, "\uAC74\uC740 \uC120\uC0DD\uB2D8 \uACF5\uAC1C \uD6C4 \uD45C\uC2DC\uB429\uB2C8\uB2E4")), publicAssessments.length === 0 ? /*#__PURE__*/React.createElement("div", {
-    className: "py-8 text-center text-xs text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200"
-  }, "\uD604\uC7AC \uACF5\uAC1C\uB41C \uC218\uD589\uD3C9\uAC00 \uC810\uC218\uAC00 \uC5C6\uC2B5\uB2C8\uB2E4.") : /*#__PURE__*/React.createElement("div", {
-    className: "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"
-  }, publicAssessments.map(asItem => {
-    const myScore = asItem.scores[loggedInStudent.id];
-    const isUnexamined = myScore === null || myScore === undefined;
-    const pct = isUnexamined ? 0 : Math.round(myScore / asItem.maxScore * 100);
-    return /*#__PURE__*/React.createElement("div", {
-      key: asItem.id,
-      className: "p-4 rounded-2xl border border-slate-200 bg-slate-50/60 space-y-2.5"
-    }, /*#__PURE__*/React.createElement("div", {
-      className: "flex items-center justify-between"
-    }, /*#__PURE__*/React.createElement("span", {
-      className: "font-extrabold text-sm text-slate-800"
-    }, asItem.title), /*#__PURE__*/React.createElement("span", {
-      className: "text-[11px] font-bold text-teal-700 bg-teal-50 px-2 py-0.5 rounded-md"
-    }, "\uACF5\uAC1C\uB428")), isUnexamined ? /*#__PURE__*/React.createElement("div", {
-      className: "py-1"
-    }, /*#__PURE__*/React.createElement("span", {
-      className: "inline-block px-2.5 py-1 rounded-lg bg-slate-200 text-slate-700 text-xs font-extrabold"
-    }, "\uBBF8\uC751\uC2DC (-) \xB7 \uBCF4\uC644 \uC81C\uCD9C \uBB38\uC758")) : /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
-      className: "flex items-baseline gap-1.5"
-    }, /*#__PURE__*/React.createElement("span", {
-      className: "text-2xl font-extrabold text-slate-900 tabular-nums"
-    }, myScore), /*#__PURE__*/React.createElement("span", {
-      className: "text-xs font-bold text-slate-400"
-    }, "/ ", asItem.maxScore, "\uC810 \uB9CC\uC810")), /*#__PURE__*/React.createElement("div", {
-      className: "w-full h-2 bg-slate-200 rounded-full overflow-hidden"
-    }, /*#__PURE__*/React.createElement("div", {
-      className: "h-full bg-teal-600 rounded-full",
-      style: {
-        width: `${Math.min(100, pct)}%`
-      }
-    }))));
-  }))), /*#__PURE__*/React.createElement("section", {
-    className: "space-y-3"
-  }, /*#__PURE__*/React.createElement("h3", {
-    className: "font-extrabold text-base text-slate-900 flex items-center gap-2 px-1"
-  }, /*#__PURE__*/React.createElement(Megaphone, {
-    className: "w-5 h-5 text-teal-600"
-  }), /*#__PURE__*/React.createElement("span", null, "\uC218\uC5C5 \uACF5\uC9C0 \uBC0F \uD3C9\uAC00 \uC548\uB0B4 (", myNotices.length, "\uAC74)")), myNotices.map(notice => {
-    const dday = calculateDDay(notice.targetDate);
-    return /*#__PURE__*/React.createElement("div", {
-      key: notice.id,
-      className: `bg-white p-4 sm:p-5 rounded-2xl border shadow-2xs ${notice.isPinned ? 'border-teal-300 bg-teal-50/20' : 'border-slate-200'}`
-    }, /*#__PURE__*/React.createElement("div", {
-      className: "flex flex-wrap items-center gap-1.5 mb-2"
-    }, notice.isPinned && /*#__PURE__*/React.createElement("span", {
-      className: "inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-extrabold bg-teal-600 text-white"
-    }, /*#__PURE__*/React.createElement(Pin, {
-      className: "w-3 h-3"
-    }), "\uC911\uC694 \uACE0\uC815"), /*#__PURE__*/React.createElement("span", {
-      className: `px-2 py-0.5 rounded-md text-[11px] font-extrabold ${notice.category === '지필평가' ? 'bg-rose-100 text-rose-700' : notice.category === '수행평가' ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-700'}`
-    }, notice.category), dday && /*#__PURE__*/React.createElement("span", {
-      className: `px-2 py-0.5 rounded-md text-[11px] font-extrabold ${dday.urgent ? 'bg-rose-600 text-white' : 'bg-teal-100 text-teal-800'}`
-    }, dday.label)), /*#__PURE__*/React.createElement("h4", {
-      className: "font-extrabold text-sm sm:text-base text-slate-900 mb-2"
-    }, notice.title), /*#__PURE__*/React.createElement("p", {
-      className: "text-xs sm:text-sm text-slate-700 whitespace-pre-line leading-relaxed bg-slate-50 p-3.5 rounded-xl border border-slate-100"
-    }, notice.content), /*#__PURE__*/React.createElement("div", {
-      className: "mt-2 flex items-center justify-between text-[11px] text-slate-400"
-    }, /*#__PURE__*/React.createElement("span", null, "\uAC8C\uC2DC\uC77C: ", notice.createdAt), notice.targetDate && /*#__PURE__*/React.createElement("span", null, "\uD3C9\uAC00\xB7\uB9C8\uAC10\uC77C: ", notice.targetDate)));
-  })));
 }
