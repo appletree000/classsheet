@@ -1508,6 +1508,7 @@ export default function App() {
   const [selectedAssessmentId, setSelectedAssessmentId] = useState(null);
   const [scoringStudentId, setScoringStudentId] = useState(null);
   const [showAddAssessmentModal, setShowAddAssessmentModal] = useState(false);
+  const [showEditAssessmentModal, setShowEditAssessmentModal] = useState(false);
 
   // 새 차시 추가 모달 & DB/백업 설정 모달
   const [showAddSessionModal, setShowAddSessionModal] = useState(false);
@@ -1931,6 +1932,7 @@ export default function App() {
       setShowBulkRosterModal(false);
       setShowAddClassModal(false);
       setShowAddAssessmentModal(false);
+      setShowEditAssessmentModal(false);
       setShowAddSessionModal(false);
       setShowReportSettings(false);
       setSeteukResult(null);
@@ -2671,6 +2673,12 @@ export default function App() {
     className: "flex flex-wrap items-center gap-2 text-xs"
   }, /*#__PURE__*/React.createElement("button", {
     type: "button",
+    onClick: () => setShowEditAssessmentModal(true),
+    className: "flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-bold border cursor-pointer bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
+  }, /*#__PURE__*/React.createElement(SlidersHorizontal, {
+    className: "w-3.5 h-3.5"
+  }), /*#__PURE__*/React.createElement("span", null, "\uC601\uC5ED \uC218\uC815\xB7\uC0AD\uC81C")), /*#__PURE__*/React.createElement("button", {
+    type: "button",
     onClick: () => setShowReportSettings(true),
     className: `flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-bold border cursor-pointer ${currentReportOn ? 'bg-teal-50 text-teal-800 border-teal-200 hover:bg-teal-100' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'}`
   }, /*#__PURE__*/React.createElement(Upload, {
@@ -3092,6 +3100,43 @@ export default function App() {
       setSelectedAssessmentId(newId);
       setShowAddAssessmentModal(false);
       showToast(`'${title}' 평가 영역이 추가되었습니다. (기본 상태: 미응시)`);
+    }
+  }), showEditAssessmentModal && currentAssessment && /*#__PURE__*/React.createElement(AddAssessmentModal, {
+    key: currentAssessment.id,
+    initial: currentAssessment,
+    onClose: () => setShowEditAssessmentModal(false),
+    onCreate: (title, maxScore, isPublic) => {
+      const editId = currentAssessment.id;
+      updateActiveClass(cls => ({
+        ...cls,
+        assessments: cls.assessments.map(a => a.id === editId ? {
+          ...a,
+          title,
+          maxScore,
+          isPublic
+        } : a)
+      }));
+      setShowEditAssessmentModal(false);
+      showToast(`'${title}' 평가 영역을 수정했습니다.`);
+    },
+    onDelete: () => {
+      const target = currentAssessment;
+      const scored = Object.values(target.scores || {}).filter(v => typeof v === 'number').length;
+      setShowEditAssessmentModal(false);
+      setConfirmModal({
+        title: `'${target.title}' 평가 영역을 삭제할까요?`,
+        description: `이 영역과 학생 ${scored}명의 점수${target.report?.enabled ? ', 보고서 제출 설정' : ''}이(가) 지워지고 되돌릴 수 없습니다. 학생이 이미 낸 보고서 파일은 드라이브에 그대로 남습니다. 서버가 연결돼 있으면 학생 화면에서도 사라집니다.`,
+        confirmLabel: '네, 영역 삭제',
+        onConfirm: () => {
+          updateActiveClass(cls => ({
+            ...cls,
+            assessments: cls.assessments.filter(a => a.id !== target.id)
+          }));
+          setScoringStudentId(null);
+          setConfirmModal(null);
+          showToast(`'${target.title}' 평가 영역을 삭제했습니다.`);
+        }
+      });
     }
   }), showBulkRosterModal && /*#__PURE__*/React.createElement(BulkRosterModal, {
     onClose: () => setShowBulkRosterModal(false),
@@ -4384,17 +4429,31 @@ function ScoreEntryModal({
  * 서브 컴포넌트 5: 새 수행평가 영역 추가 모달
  * ============================================================================
  */
+// initial이 있으면 '영역 수정' 모드 (이름·만점·공개 여부 수정, 영역 삭제)
 function AddAssessmentModal({
   onClose,
-  onCreate
+  onCreate,
+  initial = null,
+  onDelete = null
 }) {
-  const [title, setTitle] = useState('');
-  const [maxScore, setMaxScore] = useState(20);
-  const [isPublic, setIsPublic] = useState(false);
+  const isEdit = !!initial;
+  const [title, setTitle] = useState(initial ? initial.title : '');
+  const [maxScore, setMaxScore] = useState(initial ? initial.maxScore : 20);
+  const [isPublic, setIsPublic] = useState(initial ? !!initial.isPublic : false);
+  const [formError, setFormError] = useState('');
   const handleSubmit = e => {
     e.preventDefault();
     if (!title.trim()) return;
-    onCreate(title.trim(), Math.max(1, Number(maxScore) || 20), isPublic);
+    const max = Math.max(1, Number(maxScore) || 20);
+    if (isEdit) {
+      // 이미 입력한 점수가 새 만점보다 높으면 몰래 잘리지 않도록 저장을 막음
+      const over = Object.values(initial.scores || {}).filter(v => typeof v === 'number' && v > max).length;
+      if (over > 0) {
+        setFormError(`새 만점(${max}점)보다 높은 점수가 ${over}명 있어요. 점수를 먼저 고치거나 만점을 그 이상으로 정해 주세요.`);
+        return;
+      }
+    }
+    onCreate(title.trim(), max, isPublic);
   };
   return /*#__PURE__*/React.createElement("div", {
     className: "fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
@@ -4405,7 +4464,7 @@ function AddAssessmentModal({
     className: "flex items-center justify-between"
   }, /*#__PURE__*/React.createElement("h3", {
     className: "font-extrabold text-base text-slate-900"
-  }, "\uC0C8 \uC218\uD589\uD3C9\uAC00 \uC601\uC5ED \uCD94\uAC00"), /*#__PURE__*/React.createElement("button", {
+  }, isEdit ? '수행평가 영역 수정' : '새 수행평가 영역 추가'), /*#__PURE__*/React.createElement("button", {
     type: "button",
     onClick: onClose,
     className: "p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 cursor-pointer"
@@ -4417,7 +4476,10 @@ function AddAssessmentModal({
     type: "text",
     required: true,
     value: title,
-    onChange: e => setTitle(e.target.value),
+    onChange: e => {
+      setTitle(e.target.value);
+      setFormError('');
+    },
     placeholder: "\uC608: \uC2E4\uD5D8\uC2E4\uC2B5\uBCF4\uACE0\uC11C, \uB17C\uC220\uD615\uD3C9\uAC00",
     className: "w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
   })), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("label", {
@@ -4427,7 +4489,10 @@ function AddAssessmentModal({
     min: "1",
     max: "100",
     value: maxScore,
-    onChange: e => setMaxScore(e.target.value),
+    onChange: e => {
+      setMaxScore(e.target.value);
+      setFormError('');
+    },
     className: "w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
   })), /*#__PURE__*/React.createElement("label", {
     className: "flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer"
@@ -4436,16 +4501,26 @@ function AddAssessmentModal({
     checked: isPublic,
     onChange: e => setIsPublic(e.target.checked),
     className: "w-4 h-4 rounded text-indigo-600"
-  }), /*#__PURE__*/React.createElement("span", null, "\uC0DD\uC131 \uC989\uC2DC \uD559\uC0DD \uD654\uBA74\uC5D0 \uC810\uC218 \uACF5\uAC1C (\uCCB4\uD06C \uD574\uC81C \uC2DC \uCC44\uC810\uC911 \uBE44\uACF5\uAC1C)")), /*#__PURE__*/React.createElement("div", {
-    className: "flex justify-end gap-2 pt-2"
-  }, /*#__PURE__*/React.createElement("button", {
+  }), /*#__PURE__*/React.createElement("span", null, isEdit ? '학생 화면에 점수 공개 (체크 해제 시 채점중 비공개)' : '생성 즉시 학생 화면에 점수 공개 (체크 해제 시 채점중 비공개)')), isEdit && /*#__PURE__*/React.createElement("p", {
+    className: "text-[11px] text-slate-500"
+  }, "\uC774\uBBF8 \uC785\uB825\uD55C \uD559\uC0DD \uC810\uC218\uB294 \uADF8\uB300\uB85C \uB0A8\uC2B5\uB2C8\uB2E4."), formError && /*#__PURE__*/React.createElement("p", {
+    className: "text-xs font-bold text-rose-600"
+  }, formError), /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center justify-end gap-2 pt-2"
+  }, isEdit && onDelete && /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    onClick: onDelete,
+    className: "mr-auto flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-bold text-rose-600 hover:bg-rose-50 border border-rose-200 cursor-pointer"
+  }, /*#__PURE__*/React.createElement(Trash2, {
+    className: "w-3.5 h-3.5"
+  }), /*#__PURE__*/React.createElement("span", null, "\uC774 \uC601\uC5ED \uC0AD\uC81C")), /*#__PURE__*/React.createElement("button", {
     type: "button",
     onClick: onClose,
     className: "px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 cursor-pointer"
   }, "\uCDE8\uC18C"), /*#__PURE__*/React.createElement("button", {
     type: "submit",
     className: "px-4 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-700 cursor-pointer"
-  }, "\uC601\uC5ED \uCD94\uAC00"))));
+  }, isEdit ? '저장' : '영역 추가'))));
 }
 
 /**
