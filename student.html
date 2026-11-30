@@ -218,7 +218,7 @@
       '<div class="row" style="font-weight:800;font-size:12px"><span style="color:#047857">출석 ' + att.present + '회</span><span style="color:#d97706">지각 ' + att.late + '회</span><span style="color:#e11d48">결석 ' + att.absent + '회</span></div>' +
       '<p class="muted" style="margin-top:10px">고교학점제 규정에 따라 과목별 총 수업 시수의 2/3 이상 출석해야 학점 이수가 인정됩니다.</p>' +
       (att.needsCare ? '<div class="err">출석률 관리가 필요합니다. 교과 선생님께 문의하세요.</div>' : '') +
-      '<button class="btn-sub" id="sessToggle" style="margin-top:8px">날짜·교시별 출결 보기</button>' +
+      '<button class="btn-sub" id="sessToggle" style="margin-top:8px">날짜별 출결 보기</button>' +
       '<div class="sess hidden" id="sessList">' + (att.sessions || []).slice().reverse().map(function (s) {
         return '<div><span>' + esc(s[0]) + '</span><strong>' + esc(statusKo(s[1])) + '</strong></div>';
       }).join('') + '</div></div>';
