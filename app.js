@@ -8,7 +8,7 @@ import { Users, UserCheck, Camera, Mic, Square, Plus, Trash2, RotateCcw, Copy, D
  */
 const STORAGE_KEY = 'hs_credit_class_portal_v2';
 const QUICK_TAGS = ['#발표우수', '#심화질문', '#실험주도', '#모둠협업', '#자료분석'];
-const MAX_CLASSES = 5;
+const MAX_CLASSES = 10; // 교과 분반 + 창체 등
 
 /**
  * ============================================================================
@@ -1744,7 +1744,7 @@ export default function App() {
     className: "w-4 h-4"
   }), /*#__PURE__*/React.createElement("span", null, "\uBD84\uBC18 \uCD94\uAC00 (", data.classes.length, "/", MAX_CLASSES, ")")) : /*#__PURE__*/React.createElement("span", {
     className: "text-[11px] font-semibold text-slate-400 px-2 whitespace-nowrap"
-  }, "\uCD5C\uB300 5\uAC1C \uBD84\uBC18 \uC6B4\uC601 \uC911"), /*#__PURE__*/React.createElement("button", {
+  }, "\uCD5C\uB300 ", MAX_CLASSES, "\uAC1C \uBD84\uBC18 \uC6B4\uC601 \uC911"), /*#__PURE__*/React.createElement("button", {
     type: "button",
     onClick: () => setShowClassSettings(true),
     title: "\uBD84\uBC18 \uC774\uB984\xB7\uC2DC\uC218 \uBC14\uAFB8\uAE30, \uD559\uC0DD \uBA85\uB82C \uAD00\uB9AC, \uBD84\uBC18 \uC0AD\uC81C",
@@ -3887,7 +3887,7 @@ function BulkRosterModal({
 
 /**
  * ============================================================================
- * 서브 컴포넌트 7: 새 분반 추가 모달 (최대 5개 분반 지원)
+ * 서브 컴포넌트 7: 새 분반 추가 모달 (최대 10개 분반 지원)
  * ============================================================================
  */
 function AddClassModal({
