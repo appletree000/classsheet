@@ -526,6 +526,46 @@ function buildServerPayload(data) {
   });
 }
 
+/**
+ * 좌석 분단 구분: 열을 분단 수로 똑같이 나누고, 나머지 열은 앞쪽 분단부터 1열씩 더 줌
+ * (예: 8열 4분단 → 2·2·2·2, 7열 3분단 → 3·2·2). 좌석 키(행-열)는 그대로이고 보이는 모양만 바뀜
+ */
+function groupStartCols(cols, groups) {
+  const g = Math.max(1, Math.min(cols, Number(groups) || 1));
+  const base = Math.floor(cols / g);
+  const extra = cols % g;
+  const starts = [];
+  let c = 0;
+  for (let i = 0; i < g - 1; i++) {
+    c += base + (i < extra ? 1 : 0);
+    starts.push(c);
+  }
+  return starts;
+}
+const AISLE_WIDTH = '14px';
+function seatGridTemplate(cols, aisleStarts) {
+  const tracks = [];
+  for (let c = 0; c < cols; c++) {
+    if (aisleStarts.includes(c)) tracks.push(AISLE_WIDTH);
+    tracks.push('minmax(0, 1fr)');
+  }
+  return tracks.join(' ');
+}
+
+// 한 줄의 좌석 칸 사이에 통로(빈 칸)를 끼워 넣음
+function withAisles(rowCells, aisleStarts, rowIndex) {
+  if (!aisleStarts.length) return rowCells;
+  const out = [];
+  rowCells.forEach((cell, c) => {
+    if (aisleStarts.includes(c)) out.push(/*#__PURE__*/React.createElement("div", {
+      key: `aisle-${rowIndex}-${c}`,
+      "aria-hidden": "true"
+    }));
+    out.push(cell);
+  });
+  return out;
+}
+
 // 'YYYY-MM-DDTHH:mm' → 'YYYY-MM-DD HH:mm'
 const fmtDateTime = s => s ? String(s).replace('T', ' ') : '';
 
@@ -1488,6 +1528,9 @@ export default function App() {
       setScoringStudentId(student.id);
     }
   };
+
+  // 분단: 분단이 시작되는 열 번호 (첫 분단 제외). 분단 사이에는 통로 칸을 넣음
+  const aisleStarts = useMemo(() => activeClass ? groupStartCols(activeClass.cols, activeClass.groups || 1) : [], [activeClass?.cols, activeClass?.groups]);
   const displayRowIndices = useMemo(() => {
     if (!activeClass) return [];
     const arr = Array.from({
@@ -1854,6 +1897,27 @@ export default function App() {
     type: "button",
     onClick: () => handleResizeGrid(0, 1),
     className: "w-6 h-6 rounded-md bg-white border border-slate-300 hover:bg-slate-50 font-bold cursor-pointer"
+  }, "+"), /*#__PURE__*/React.createElement("span", {
+    className: "text-slate-300 mx-1"
+  }, "|"), /*#__PURE__*/React.createElement("span", {
+    className: "text-slate-500",
+    title: "\uC5F4\uC744 \uBD84\uB2E8 \uC218\uB85C \uB098\uB204\uACE0 \uBD84\uB2E8 \uC0AC\uC774\uC5D0 \uD1B5\uB85C \uAC04\uACA9\uC744 \uB461\uB2C8\uB2E4 (1 = \uAD6C\uBD84 \uC5C6\uC74C)"
+  }, "\uBD84\uB2E8:"), /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    onClick: () => updateActiveClass(cls => ({
+      ...cls,
+      groups: Math.max(1, Math.min(cls.cols, cls.groups || 1) - 1)
+    })),
+    className: "w-6 h-6 rounded-md bg-white border border-slate-300 hover:bg-slate-50 font-bold cursor-pointer"
+  }, "-"), /*#__PURE__*/React.createElement("span", {
+    className: "w-4 text-center tabular-nums"
+  }, Math.max(1, Math.min(activeClass.cols, activeClass.groups || 1))), /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    onClick: () => updateActiveClass(cls => ({
+      ...cls,
+      groups: Math.min(cls.cols, Math.min(cls.cols, cls.groups || 1) + 1)
+    })),
+    className: "w-6 h-6 rounded-md bg-white border border-slate-300 hover:bg-slate-50 font-bold cursor-pointer"
   }, "+")), /*#__PURE__*/React.createElement("button", {
     type: "button",
     onClick: () => updateActiveClass(cls => ({
@@ -2085,7 +2149,7 @@ export default function App() {
   }, "\uAD50 \uD0C1 (\uCE60\uD310 \uBC29\uD5A5)")), /*#__PURE__*/React.createElement("div", {
     className: "grid gap-2.5 sm:gap-3 min-w-[540px]",
     style: {
-      gridTemplateColumns: `repeat(${activeClass.cols}, minmax(0, 1fr))`
+      gridTemplateColumns: seatGridTemplate(activeClass.cols, aisleStarts)
     }
   }, displayRowIndices.map(r => Array.from({
     length: activeClass.cols
@@ -2242,7 +2306,7 @@ export default function App() {
     }, "+1")) : /*#__PURE__*/React.createElement("div", {
       className: "w-full flex items-center justify-center gap-1.5 text-slate-500"
     }, /*#__PURE__*/React.createElement("span", null, "\uD83D\uDCDD", memoCount), /*#__PURE__*/React.createElement("span", null, "\uD83D\uDCF7", photoCount), /*#__PURE__*/React.createElement("span", null, "\uD83C\uDF99\uFE0F", audioCount))));
-  }))), !activeClass.podiumTop && /*#__PURE__*/React.createElement("div", {
+  })).map((rowCells, ri) => withAisles(rowCells, aisleStarts, ri))), !activeClass.podiumTop && /*#__PURE__*/React.createElement("div", {
     className: "mt-5 flex justify-center"
   }, /*#__PURE__*/React.createElement("div", {
     className: "w-56 sm:w-72 py-2 rounded-xl bg-slate-800 text-white text-center text-xs sm:text-sm font-bold tracking-widest shadow-2xs"
