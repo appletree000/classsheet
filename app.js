@@ -1530,11 +1530,23 @@ export default function App() {
   };
 
   // 분단: 분단이 시작되는 열 번호 (첫 분단 제외). 분단 사이에는 통로 칸을 넣음
-  const aisleStarts = useMemo(() => activeClass ? groupStartCols(activeClass.cols, activeClass.groups || 1) : [], [activeClass?.cols, activeClass?.groups]);
+  // 교탁 시점 반전 = 좌석표를 180도 돌려 보기 (앞뒤와 좌우를 함께 뒤집음). 통로 위치도 화면 순서 기준으로 변환
+  const aisleStarts = useMemo(() => {
+    if (!activeClass) return [];
+    const starts = groupStartCols(activeClass.cols, activeClass.groups || 1);
+    return activeClass.podiumTop ? starts : starts.map(s => activeClass.cols - s).sort((a, b) => a - b);
+  }, [activeClass?.cols, activeClass?.groups, activeClass?.podiumTop]);
   const displayRowIndices = useMemo(() => {
     if (!activeClass) return [];
     const arr = Array.from({
       length: activeClass.rows
+    }, (_, i) => i);
+    return activeClass.podiumTop ? arr : arr.reverse();
+  }, [activeClass]);
+  const displayColIndices = useMemo(() => {
+    if (!activeClass) return [];
+    const arr = Array.from({
+      length: activeClass.cols
     }, (_, i) => i);
     return activeClass.podiumTop ? arr : arr.reverse();
   }, [activeClass]);
@@ -2151,9 +2163,7 @@ export default function App() {
     style: {
       gridTemplateColumns: seatGridTemplate(activeClass.cols, aisleStarts)
     }
-  }, displayRowIndices.map(r => Array.from({
-    length: activeClass.cols
-  }, (_, c) => {
+  }, displayRowIndices.map(r => displayColIndices.map(c => {
     const seatKey = `${r}-${c}`;
     const studentId = activeClass.seats[seatKey];
     const student = activeClass.students.find(s => s.id === studentId);
