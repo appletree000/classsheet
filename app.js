@@ -889,6 +889,7 @@ export default function App() {
   const [showReportSettings, setShowReportSettings] = useState(false);
   const [seteukResult, setSeteukResult] = useState(null);
   const [seteukBusy, setSeteukBusy] = useState(false);
+  const [showSeteukReview, setShowSeteukReview] = useState(false);
 
   // 전역 UI 모드: 'teacher' | 'student'
   // 학생 화면은 student.html(실제 서버 연동)로 분리됨. 이 앱은 교사 전용
@@ -2032,13 +2033,22 @@ export default function App() {
     className: "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 text-indigo-700 text-xs sm:text-sm font-bold"
   }, /*#__PURE__*/React.createElement(Sparkles, {
     className: "w-4 h-4"
-  }), /*#__PURE__*/React.createElement("span", null, "\uC88C\uC11D\uC744 \uD074\uB9AD\uD574 \uAD00\uCC30 \uBA54\uBAA8\xB7\uBCF4\uACE0\uC11C \uC0AC\uC9C4(\uC790\uB3D9 \uC555\uCD95)\xB7\uBC1C\uD45C \uB179\uC74C \uBC0F PIN \uCD08\uAE30\uD654\uB97C \uAD00\uB9AC\uD558\uC138\uC694"))), /*#__PURE__*/React.createElement("button", {
+  }), /*#__PURE__*/React.createElement("span", null, "\uC88C\uC11D\uC744 \uD074\uB9AD\uD574 \uAD00\uCC30 \uBA54\uBAA8\xB7\uBCF4\uACE0\uC11C \uC0AC\uC9C4(\uC790\uB3D9 \uC555\uCD95)\xB7\uBC1C\uD45C \uB179\uC74C \uBC0F PIN \uCD08\uAE30\uD654\uB97C \uAD00\uB9AC\uD558\uC138\uC694"))), /*#__PURE__*/React.createElement("div", {
+    className: "flex flex-wrap items-center gap-2"
+  }, /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    onClick: () => setShowSeteukReview(true),
+    title: "\uC138\uD2B9 \uC5D1\uC140\uC744 \uC62C\uB824 \uD559\uC0DD\uC774 \uD559\uC0DD \uD654\uBA74\uC5D0\uC11C \uD655\uC778(\uC774\uC0C1 \uC5C6\uC74C / \uC218\uC815 \uC694\uCCAD)\uD558\uAC8C \uD569\uB2C8\uB2E4",
+    className: "flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border bg-indigo-600 text-white border-indigo-600 hover:bg-indigo-700 transition-colors cursor-pointer"
+  }, /*#__PURE__*/React.createElement(FileSpreadsheet, {
+    className: "w-4 h-4"
+  }), /*#__PURE__*/React.createElement("span", null, "\uD559\uC0DD \uC138\uD2B9 \uD655\uC778\uBC1B\uAE30")), /*#__PURE__*/React.createElement("button", {
     type: "button",
     onClick: () => setHighlightNoRecord(v => !v),
     className: `flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${highlightNoRecord ? 'bg-amber-500 text-white border-amber-500' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'}`
   }, /*#__PURE__*/React.createElement(Eye, {
     className: "w-4 h-4"
-  }), /*#__PURE__*/React.createElement("span", null, highlightNoRecord ? '기록 없는 학생 강조 중' : '기록 0건 학생 강조하기'))), seatingTool === 'assessment' && /*#__PURE__*/React.createElement("div", {
+  }), /*#__PURE__*/React.createElement("span", null, highlightNoRecord ? '기록 없는 학생 강조 중' : '기록 0건 학생 강조하기')))), seatingTool === 'assessment' && /*#__PURE__*/React.createElement("div", {
     className: "space-y-3"
   }, /*#__PURE__*/React.createElement("div", {
     className: "flex flex-wrap items-center justify-between gap-3"
@@ -2471,6 +2481,19 @@ export default function App() {
     result: seteukResult,
     onClose: () => setSeteukResult(null),
     onCopied: (m, t) => showToast(m, t)
+  }), showSeteukReview && activeClass && /*#__PURE__*/React.createElement(SeteukReviewModal, {
+    cls: activeClass,
+    serverCfg: serverCfg,
+    serverConnected: serverConnected,
+    onToast: (m, t) => showToast(m, t),
+    onClose: () => setShowSeteukReview(false),
+    askConfirm: opts => setConfirmModal({
+      ...opts,
+      onConfirm: () => {
+        setConfirmModal(null);
+        opts.onConfirm();
+      }
+    })
   }), showAddAssessmentModal && /*#__PURE__*/React.createElement(AddAssessmentModal, {
     onClose: () => setShowAddAssessmentModal(false),
     onCreate: (title, maxScore, isPublic) => {
@@ -4594,6 +4617,461 @@ function ReportSettingsModal({
     type: "submit",
     className: "px-4 py-2 rounded-xl text-xs font-bold bg-teal-600 text-white hover:bg-teal-700 cursor-pointer"
   }, "\uC800\uC7A5\uD558\uAE30"))));
+}
+
+/**
+ * ============================================================================
+ * 서브 컴포넌트 8-3: 학생 세특 확인받기
+ * - 세특 엑셀(학번·이름·세특)을 읽어 서버에 올림 → 학생 화면에서 '이상 없음' / '수정 요청'
+ * - 엑셀 읽기·쓰기는 SheetJS(공식 CDN)를 처음 쓸 때만 불러옴
+ * ============================================================================
+ */
+const SHEETJS_URL = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/xlsx.mjs';
+let sheetJsPromise = null;
+function loadSheetJs() {
+  if (!sheetJsPromise) {
+    sheetJsPromise = import(SHEETJS_URL).catch(() => {
+      sheetJsPromise = null;
+      throw new Error('엑셀 읽기 도구를 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.');
+    });
+  }
+  return sheetJsPromise;
+}
+
+// 나이스 기준 바이트: 한글 등 3, 영문·숫자·공백 1, 줄바꿈 2
+function neisBytes(text) {
+  let n = 0;
+  for (const ch of String(text || '')) {
+    if (ch === '\n') n += 2;else if (ch.charCodeAt(0) <= 0x7f) n += 1;else n += 3;
+  }
+  return n;
+}
+const SETEUK_STATUS_STYLE = {
+  미확인: 'bg-slate-100 text-slate-600 border-slate-200',
+  이상없음: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  수정요청: 'bg-rose-50 text-rose-700 border-rose-200'
+};
+
+// 엑셀 행(2차원 배열)에서 학번·이름·세특 열을 찾아 분반 명렬과 맞춤
+function parseSeteukRows(aoa, cls) {
+  const norm = v => String(v ?? '').replace(/\s+/g, '');
+  const pad2 = v => String(v ?? '').trim().replace(/\.0$/, '').padStart(2, '0');
+  let hi = -1;
+  let col = null;
+  for (let i = 0; i < Math.min(15, aoa.length); i++) {
+    const cells = (aoa[i] || []).map(norm);
+    const idCol = cells.findIndex(c => /학번/.test(c));
+    const gradeCol = cells.findIndex(c => /^학년$/.test(c));
+    const banCol = cells.findIndex(c => /^반$/.test(c));
+    const numCol = cells.findIndex(c => /^(번호|번)$/.test(c));
+    let nameCol = cells.findIndex(c => /^(이름|성명|학생명|학생이름)$/.test(c));
+    if (nameCol < 0) nameCol = cells.findIndex(c => /이름|성명/.test(c));
+    const textCol = cells.findIndex((c, k) => k !== idCol && k !== nameCol && /세특|특기사항|세부능력|내용|기재/.test(c));
+    const hasId = idCol >= 0 || gradeCol >= 0 && banCol >= 0 && numCol >= 0;
+    if (hasId && textCol >= 0) {
+      hi = i;
+      col = {
+        idCol,
+        gradeCol,
+        banCol,
+        numCol,
+        nameCol,
+        textCol
+      };
+      break;
+    }
+  }
+  if (hi < 0) {
+    return {
+      error: "첫 줄(제목 줄)에서 '학번'과 '세특'(또는 '내용'·'특기사항') 열을 찾지 못했습니다. 열 제목을 확인해 주세요. 학번 대신 '학년·반·번호' 열이 있어도 됩니다."
+    };
+  }
+  const byId = new Map(cls.students.map(s => [String(s.studentId).trim(), s]));
+  const matched = [];
+  const problems = [];
+  const used = new Set();
+  for (let r = hi + 1; r < aoa.length; r++) {
+    const row = aoa[r] || [];
+    const text = String(row[col.textCol] ?? '').replace(/\r\n?/g, '\n').trim();
+    const sid = col.idCol >= 0 ? String(row[col.idCol] ?? '').trim().replace(/\.0$/, '') : row[col.banCol] !== '' && row[col.numCol] !== '' ? `${String(row[col.gradeCol] ?? '').trim()}${pad2(row[col.banCol])}${pad2(row[col.numCol])}` : '';
+    const name = col.nameCol >= 0 ? String(row[col.nameCol] ?? '').trim() : '';
+    if (!text && !sid && !name) continue;
+    const label = `${r + 1}번째 줄 ${sid} ${name}`.trim();
+    let st = sid ? byId.get(sid) : null;
+    if (st && name && norm(name) !== norm(st.name)) {
+      problems.push({
+        label,
+        reason: `학번은 명렬에 있지만 이름이 다릅니다 (명렬: ${st.name})`
+      });
+      continue;
+    }
+    if (!st && !sid && name) {
+      const same = cls.students.filter(s => norm(s.name) === norm(name));
+      if (same.length === 1) st = same[0];
+    }
+    if (!st) {
+      problems.push({
+        label,
+        reason: '이 분반 명렬에 없는 학생입니다'
+      });
+      continue;
+    }
+    if (!text) {
+      problems.push({
+        label,
+        reason: '세특 내용이 비어 있습니다'
+      });
+      continue;
+    }
+    if (used.has(st.id)) {
+      problems.push({
+        label,
+        reason: '같은 학생이 두 번 나옵니다 (처음 것만 올림)'
+      });
+      continue;
+    }
+    used.add(st.id);
+    matched.push({
+      studentKey: st.id,
+      studentId: st.studentId,
+      name: st.name,
+      text,
+      bytes: neisBytes(text)
+    });
+  }
+  matched.sort((a, b) => String(a.studentId).localeCompare(String(b.studentId)));
+  const missing = cls.students.filter(s => !used.has(s.id)).sort((a, b) => String(a.studentId).localeCompare(String(b.studentId)));
+  return {
+    matched,
+    problems,
+    missing
+  };
+}
+function SeteukReviewModal({
+  cls,
+  serverCfg,
+  serverConnected,
+  onToast,
+  onClose,
+  askConfirm
+}) {
+  const [status, setStatus] = useState(null); // { open, rows, now }
+  const [busy, setBusy] = useState('');
+  const [preview, setPreview] = useState(null); // { fileName, matched, problems, missing }
+  const [filter, setFilter] = useState('all');
+  const [expanded, setExpanded] = useState(null);
+  const fileRef = useRef(null);
+  const run = async (label, fn) => {
+    if (busy) return;
+    setBusy(label);
+    try {
+      await fn();
+    } catch (e) {
+      onToast(e.message, 'error');
+    } finally {
+      setBusy('');
+    }
+  };
+  const refresh = () => run('불러오는 중', async () => {
+    const r = await callServer(serverCfg, 'teacher.seteukStatus', {
+      classId: cls.id
+    });
+    setStatus(r);
+  });
+  useEffect(() => {
+    if (serverConnected) refresh();
+  }, [cls.id, serverConnected]);
+  const handleFile = e => {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    run('엑셀 읽는 중', async () => {
+      const XLSX = await loadSheetJs();
+      const buf = await file.arrayBuffer();
+      const wb = XLSX.read(buf, {
+        type: 'array'
+      });
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const aoa = XLSX.utils.sheet_to_json(ws, {
+        header: 1,
+        raw: false,
+        defval: ''
+      });
+      const parsed = parseSeteukRows(aoa, cls);
+      if (parsed.error) throw new Error(parsed.error);
+      if (!parsed.matched.length) throw new Error('명렬과 맞는 학생이 한 명도 없습니다. 분반과 학번을 확인해 주세요.');
+      setPreview({
+        fileName: file.name,
+        ...parsed
+      });
+    });
+  };
+  const upload = () => run('올리는 중', async () => {
+    const r = await callServer(serverCfg, 'teacher.seteukUpload', {
+      classId: cls.id,
+      rows: preview.matched.map(({
+        studentKey,
+        studentId,
+        name,
+        text
+      }) => ({
+        studentKey,
+        studentId,
+        name,
+        text
+      }))
+    });
+    setStatus(r);
+    setPreview(null);
+    onToast(`${r.rows.length}명 세특을 올렸습니다. (새로 바뀜 ${r.changed}명 · 응답 유지 ${r.kept}명)${r.open ? '' : ' 학생에게 보이려면 [학생에게 공개]를 누르세요.'}`, 'success');
+  });
+  const setOpen = open => run(open ? '공개하는 중' : '마감하는 중', async () => {
+    const r = await callServer(serverCfg, 'teacher.seteukSetOpen', {
+      classId: cls.id,
+      open
+    });
+    setStatus(r);
+    onToast(open ? '학생 화면에 세특을 공개했습니다.' : '세특 확인을 마감했습니다. 학생 화면에서 더 이상 보이지 않습니다.', 'success');
+  });
+  const clearAll = () => askConfirm({
+    title: `'${cls.name}' 세특 확인 자료를 모두 지울까요?`,
+    description: '서버에 올린 세특과 학생 응답(이상 없음·수정 요청)이 모두 지워지고 마감됩니다. 필요하면 먼저 [결과 엑셀 내려받기]로 보관하세요.',
+    confirmLabel: '모두 지우기',
+    onConfirm: () => run('지우는 중', async () => {
+      const r = await callServer(serverCfg, 'teacher.seteukClear', {
+        classId: cls.id
+      });
+      setStatus(r);
+      onToast('세특 확인 자료를 지웠습니다.', 'success');
+    })
+  });
+
+  // 명렬(학번순) 기준으로 서버 응답을 붙임
+  const rowsByKey = new Map((status?.rows || []).map(r => [r.studentKey, r]));
+  const list = [...cls.students].sort((a, b) => String(a.studentId).localeCompare(String(b.studentId))).map(st => ({
+    st,
+    s: rowsByKey.get(st.id) || null
+  }));
+  const counts = {
+    all: 0,
+    미확인: 0,
+    이상없음: 0,
+    수정요청: 0,
+    없음: 0
+  };
+  list.forEach(({
+    s
+  }) => {
+    if (!s) counts.없음++;else {
+      counts.all++;
+      counts[s.status] = (counts[s.status] || 0) + 1;
+    }
+  });
+  const shown = list.filter(({
+    s
+  }) => filter === 'all' ? true : filter === '없음' ? !s : s && s.status === filter);
+  const downloadResult = () => run('엑셀 만드는 중', async () => {
+    const XLSX = await loadSheetJs();
+    const aoa = [['학번', '이름', '상태', '수정 요청 내용', '응답 시각', '세특', '바이트']];
+    list.forEach(({
+      st,
+      s
+    }) => {
+      aoa.push([st.studentId, st.name, s ? s.status : '세특 없음', s ? s.comment : '', s ? s.respondedAt : '', s ? s.text : '', s ? neisBytes(s.text) : '']);
+    });
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    ws['!cols'] = [{
+      wch: 8
+    }, {
+      wch: 8
+    }, {
+      wch: 9
+    }, {
+      wch: 40
+    }, {
+      wch: 18
+    }, {
+      wch: 80
+    }, {
+      wch: 7
+    }];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, '세특확인');
+    const d = new Date();
+    const stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+    XLSX.writeFile(wb, `세특확인_${cls.name.replace(/[\\/:*?"<>|]/g, '_')}_${stamp}.xlsx`);
+  });
+  const btn = 'px-3 py-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-default';
+  return /*#__PURE__*/React.createElement("div", {
+    className: "fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "bg-white rounded-2xl max-w-4xl w-full max-h-[92vh] overflow-y-auto p-4 sm:p-5 shadow-xl border border-slate-200 space-y-4"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex items-start justify-between gap-2"
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("span", {
+    className: "text-xs font-bold text-indigo-600"
+  }, "\uD559\uC0DD \uC138\uD2B9 \uD655\uC778\uBC1B\uAE30"), /*#__PURE__*/React.createElement("h3", {
+    className: "font-extrabold text-base text-slate-900"
+  }, cls.name)), /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    onClick: onClose,
+    className: "p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 cursor-pointer"
+  }, /*#__PURE__*/React.createElement(X, {
+    className: "w-5 h-5"
+  }))), !serverConnected ? /*#__PURE__*/React.createElement("div", {
+    className: "p-4 rounded-xl bg-amber-50 border border-amber-200 text-xs sm:text-sm font-bold text-amber-800"
+  }, "\uBA3C\uC800 [\uBCF4\uC548 \xB7 \uBC31\uC5C5 \uC124\uC815]\uC5D0\uC11C \uC11C\uBC84\uB97C \uC5F0\uACB0\uD574 \uC8FC\uC138\uC694. \uD559\uC0DD \uD654\uBA74\uC73C\uB85C \uC138\uD2B9\uC744 \uBCF4\uB0B4\uB824\uBA74 \uC11C\uBC84\uAC00 \uD544\uC694\uD569\uB2C8\uB2E4.") : /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+    className: "p-3 sm:p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex flex-wrap items-center justify-between gap-2"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "text-xs text-slate-600 leading-relaxed"
+  }, /*#__PURE__*/React.createElement("strong", {
+    className: "text-slate-800"
+  }, "\u2460 \uC138\uD2B9 \uC5D1\uC140 \uC62C\uB9AC\uAE30"), " \xB7 \uCCAB \uC904\uC5D0 ", /*#__PURE__*/React.createElement("b", null, "\uD559\uBC88 \xB7 \uC774\uB984 \xB7 \uC138\uD2B9"), "(\uB610\uB294 \uB0B4\uC6A9\xB7\uD2B9\uAE30\uC0AC\uD56D) \uC5F4 \uC81C\uBAA9\uC774 \uC788\uB294 \uC5D1\uC140(.xlsx \xB7 .csv). \uD559\uBC88 \uB300\uC2E0 \uD559\uB144\xB7\uBC18\xB7\uBC88\uD638 \uC5F4\uC774\uC5B4\uB3C4 \uB429\uB2C8\uB2E4.", /*#__PURE__*/React.createElement("br", null), "\uB2E4\uC2DC \uC62C\uB9AC\uBA74 ", /*#__PURE__*/React.createElement("b", null, "\uB0B4\uC6A9\uC774 \uBC14\uB010 \uD559\uC0DD\uB9CC"), " '\uBBF8\uD655\uC778'\uC73C\uB85C \uB3CC\uC544\uAC00\uACE0, \uADF8\uB300\uB85C\uC778 \uD559\uC0DD\uC740 \uC751\uB2F5\uC774 \uB0A8\uC2B5\uB2C8\uB2E4."), /*#__PURE__*/React.createElement("input", {
+    ref: fileRef,
+    type: "file",
+    accept: ".xlsx,.xls,.csv",
+    className: "hidden",
+    onChange: handleFile
+  }), /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    disabled: !!busy,
+    onClick: () => fileRef.current && fileRef.current.click(),
+    className: `${btn} flex items-center gap-1.5 bg-white text-slate-700 border-slate-300 hover:bg-slate-100`
+  }, /*#__PURE__*/React.createElement(Upload, {
+    className: "w-4 h-4"
+  }), /*#__PURE__*/React.createElement("span", null, "\uC5D1\uC140 \uD30C\uC77C \uACE0\uB974\uAE30"))), preview && /*#__PURE__*/React.createElement("div", {
+    className: "p-3 rounded-xl bg-white border border-indigo-200 space-y-2"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "text-xs font-bold text-slate-800"
+  }, preview.fileName, " \u2192 \uBA85\uB82C\uACFC \uB9DE\uB294 \uD559\uC0DD ", /*#__PURE__*/React.createElement("span", {
+    className: "text-indigo-600"
+  }, preview.matched.length, "\uBA85"), (() => {
+    const over = preview.matched.filter(m => m.bytes > 1500).length;
+    const max = Math.max(...preview.matched.map(m => m.bytes));
+    return /*#__PURE__*/React.createElement("span", {
+      className: "text-slate-500 font-semibold"
+    }, ' ', "\xB7 \uCD5C\uB300 ", max.toLocaleString(), "\uBC14\uC774\uD2B8", over ? ` · 1500바이트 넘는 학생 ${over}명` : '');
+  })()), preview.problems.length > 0 && /*#__PURE__*/React.createElement("div", {
+    className: "p-2 rounded-lg bg-rose-50 border border-rose-200 text-[11px] text-rose-800 space-y-0.5 max-h-32 overflow-y-auto"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "font-extrabold"
+  }, "\uC62C\uB9AC\uC9C0 \uC54A\uB294 \uC904 ", preview.problems.length, "\uAC1C"), preview.problems.map((p, i) => /*#__PURE__*/React.createElement("div", {
+    key: i
+  }, "\xB7 ", p.label, ": ", p.reason))), preview.missing.length > 0 && /*#__PURE__*/React.createElement("div", {
+    className: "p-2 rounded-lg bg-amber-50 border border-amber-200 text-[11px] text-amber-800"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "font-extrabold"
+  }, "\uD30C\uC77C\uC5D0 \uC5C6\uB294 \uD559\uC0DD ", preview.missing.length, "\uBA85"), " (\uC62C\uB9AC\uBA74 \uC774 \uD559\uC0DD\uB4E4\uC740 \uD559\uC0DD \uD654\uBA74\uC5D0 \uC138\uD2B9\uC774 \uBCF4\uC774\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4): ", preview.missing.map(s => `${s.studentId} ${s.name}`).join(', ')), /*#__PURE__*/React.createElement("div", {
+    className: "flex justify-end gap-2"
+  }, /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    onClick: () => setPreview(null),
+    className: `${btn} bg-white text-slate-600 border-slate-200 hover:bg-slate-100`
+  }, "\uCDE8\uC18C"), /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    disabled: !!busy,
+    onClick: upload,
+    className: `${btn} bg-indigo-600 text-white border-indigo-600 hover:bg-indigo-700`
+  }, busy === '올리는 중' ? '올리는 중...' : `${preview.matched.length}명 서버에 올리기`)))), /*#__PURE__*/React.createElement("div", {
+    className: "flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl border border-slate-200"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "text-xs sm:text-sm font-bold text-slate-800 flex items-center gap-2"
+  }, /*#__PURE__*/React.createElement("span", null, "\u2461 \uD559\uC0DD \uD654\uBA74 \uACF5\uAC1C"), status ? status.open ? /*#__PURE__*/React.createElement("span", {
+    className: "px-2 py-0.5 rounded-md bg-emerald-600 text-white text-[11px]"
+  }, "\uACF5\uAC1C \uC911") : /*#__PURE__*/React.createElement("span", {
+    className: "px-2 py-0.5 rounded-md bg-slate-200 text-slate-700 text-[11px]"
+  }, "\uBE44\uACF5\uAC1C(\uB9C8\uAC10)") : /*#__PURE__*/React.createElement("span", {
+    className: "text-[11px] text-slate-400"
+  }, "\uD655\uC778 \uC911...")), /*#__PURE__*/React.createElement("div", {
+    className: "flex flex-wrap gap-2"
+  }, /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    disabled: !!busy,
+    onClick: refresh,
+    className: `${btn} flex items-center gap-1 bg-white text-slate-700 border-slate-200 hover:bg-slate-100`
+  }, /*#__PURE__*/React.createElement(RotateCcw, {
+    className: "w-3.5 h-3.5"
+  }), /*#__PURE__*/React.createElement("span", null, busy === '불러오는 중' ? '불러오는 중...' : '새로고침')), status && (status.open ? /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    disabled: !!busy,
+    onClick: () => setOpen(false),
+    className: `${btn} flex items-center gap-1 bg-slate-700 text-white border-slate-700 hover:bg-slate-800`
+  }, /*#__PURE__*/React.createElement(EyeOff, {
+    className: "w-3.5 h-3.5"
+  }), /*#__PURE__*/React.createElement("span", null, "\uD655\uC778 \uB9C8\uAC10")) : /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    disabled: !!busy || !status.rows.length,
+    onClick: () => setOpen(true),
+    title: status.rows.length ? '' : '먼저 세특 엑셀을 올려 주세요',
+    className: `${btn} flex items-center gap-1 bg-emerald-600 text-white border-emerald-600 hover:bg-emerald-700`
+  }, /*#__PURE__*/React.createElement(Eye, {
+    className: "w-3.5 h-3.5"
+  }), /*#__PURE__*/React.createElement("span", null, "\uD559\uC0DD\uC5D0\uAC8C \uACF5\uAC1C"))))), /*#__PURE__*/React.createElement("div", {
+    className: "space-y-2"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex flex-wrap items-center gap-1.5"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "text-xs sm:text-sm font-bold text-slate-800 mr-1"
+  }, "\u2462 \uD655\uC778 \uD604\uD669"), [['all', `전체 ${counts.all}`], ['미확인', `미확인 ${counts.미확인}`], ['이상없음', `이상 없음 ${counts.이상없음}`], ['수정요청', `수정 요청 ${counts.수정요청}`], ...(counts.없음 ? [['없음', `세특 없음 ${counts.없음}`]] : [])].map(([k, label]) => /*#__PURE__*/React.createElement("button", {
+    key: k,
+    type: "button",
+    onClick: () => setFilter(k),
+    className: `px-2.5 py-1 rounded-lg text-[11px] font-extrabold border cursor-pointer ${filter === k ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}`
+  }, label))), /*#__PURE__*/React.createElement("div", {
+    className: "border border-slate-200 rounded-xl overflow-hidden"
+  }, shown.length === 0 ? /*#__PURE__*/React.createElement("div", {
+    className: "p-4 text-center text-xs text-slate-400 font-bold"
+  }, status && !status.rows.length ? '아직 올린 세특이 없습니다.' : '해당하는 학생이 없습니다.') : shown.map(({
+    st,
+    s
+  }) => {
+    const isOpen = expanded === st.id;
+    return /*#__PURE__*/React.createElement("div", {
+      key: st.id,
+      className: "border-b border-slate-100 last:border-b-0"
+    }, /*#__PURE__*/React.createElement("button", {
+      type: "button",
+      onClick: () => setExpanded(isOpen ? null : st.id),
+      disabled: !s,
+      className: "w-full text-left px-3 py-2 flex flex-wrap items-center gap-2 hover:bg-slate-50 cursor-pointer disabled:cursor-default"
+    }, /*#__PURE__*/React.createElement("span", {
+      className: "font-mono text-xs text-slate-500 w-12"
+    }, st.studentId), /*#__PURE__*/React.createElement("span", {
+      className: "text-xs sm:text-sm font-bold text-slate-900 w-16 truncate"
+    }, st.name), /*#__PURE__*/React.createElement("span", {
+      className: `px-2 py-0.5 rounded-md border text-[11px] font-extrabold ${s ? SETEUK_STATUS_STYLE[s.status] || SETEUK_STATUS_STYLE.미확인 : 'bg-white text-slate-400 border-dashed border-slate-300'}`
+    }, s ? s.status === '이상없음' ? '이상 없음' : s.status === '수정요청' ? '수정 요청' : s.status : '세특 없음'), s && s.comment && /*#__PURE__*/React.createElement("span", {
+      className: "flex-1 min-w-[10rem] text-[11px] sm:text-xs text-rose-700 font-semibold truncate"
+    }, s.comment), s && s.respondedAt && /*#__PURE__*/React.createElement("span", {
+      className: "ml-auto text-[10px] text-slate-400 font-mono"
+    }, s.respondedAt.slice(5, 16))), isOpen && s && /*#__PURE__*/React.createElement("div", {
+      className: "px-3 pb-3 space-y-2"
+    }, s.comment && /*#__PURE__*/React.createElement("div", {
+      className: "p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-900 whitespace-pre-line"
+    }, /*#__PURE__*/React.createElement("b", null, "\uD559\uC0DD \uC218\uC815 \uC694\uCCAD:"), " ", s.comment), /*#__PURE__*/React.createElement("div", {
+      className: "p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-800 leading-relaxed whitespace-pre-line"
+    }, s.text), /*#__PURE__*/React.createElement("div", {
+      className: "text-[10px] text-slate-400 font-semibold"
+    }, neisBytes(s.text).toLocaleString(), "\uBC14\uC774\uD2B8 \xB7 \uC62C\uB9B0 \uC2DC\uAC01 ", s.uploadedAt)));
+  }))), /*#__PURE__*/React.createElement("div", {
+    className: "flex flex-wrap justify-between gap-2 pt-1"
+  }, /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    disabled: !!busy || !status || !status.rows.length,
+    onClick: clearAll,
+    className: `${btn} flex items-center gap-1 bg-white text-rose-600 border-rose-200 hover:bg-rose-50`
+  }, /*#__PURE__*/React.createElement(Trash2, {
+    className: "w-3.5 h-3.5"
+  }), /*#__PURE__*/React.createElement("span", null, "\uC774 \uBD84\uBC18 \uC138\uD2B9 \uD655\uC778 \uC790\uB8CC \uBAA8\uB450 \uC9C0\uC6B0\uAE30")), /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    disabled: !!busy || !status || !status.rows.length,
+    onClick: downloadResult,
+    className: `${btn} flex items-center gap-1 bg-white text-slate-700 border-slate-300 hover:bg-slate-100`
+  }, /*#__PURE__*/React.createElement(Download, {
+    className: "w-3.5 h-3.5"
+  }), /*#__PURE__*/React.createElement("span", null, "\uACB0\uACFC \uC5D1\uC140 \uB0B4\uB824\uBC1B\uAE30"))))));
 }
 
 /**
